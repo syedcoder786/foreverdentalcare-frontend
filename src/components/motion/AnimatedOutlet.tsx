@@ -19,9 +19,10 @@ export function AnimatedOutlet({ offset = 14, fallback = <PageSkeleton /> }: { o
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={location.pathname}
+        // Kept short: with mode="wait" the exit and enter run back to back, so their sum is felt on every click.
         initial={{ opacity: 0, y: offset }}
-        animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE_OUT } }}
-        exit={{ opacity: 0, y: -offset / 2, transition: { duration: 0.2, ease: 'easeIn' } }}
+        animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: EASE_OUT } }}
+        exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}
       >
         {/* Scrolls once this page has actually mounted (after the previous page animated out). */}
         <ScrollOnEnter />

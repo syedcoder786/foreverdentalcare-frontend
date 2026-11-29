@@ -11,6 +11,7 @@ import { EASE_OUT, Reveal } from '../motion/Reveal';
 import { formatFee, formatRupees } from '../../utils/format';
 import { countdownParts, liveOffer, offerPhase, offerRange, shortDate, type OfferPhase } from '../../utils/offers';
 import { cn } from '../../utils/cn';
+import { Skeleton } from '../ui/Spinner';
 
 const DAY_MS = 86_400_000;
 
@@ -37,9 +38,10 @@ function Unit({ value, label, urgent }: { value: number; label: string; urgent?:
   );
 }
 
-/** Live countdown to the offer's start (scheduled) or end (running). Owns its 1s timer so only it re-renders. */
+/** Live countdown to the offer's start (scheduled) or end (running), to the minute. Owns its timer so only it re-renders. */
 function Countdown({ offer }: { offer: ServiceOffer }) {
-  const now = useNow(1000);
+  // Minutes are the smallest unit shown, so a once-a-minute tick is enough (no per-second re-renders).
+  const now = useNow(60_000);
   const phase = offerPhase(offer, now);
   const target = phase === 'scheduled' ? offer.startsAt : offer.endsAt;
   const p = countdownParts(target, now);
@@ -54,7 +56,6 @@ function Countdown({ offer }: { offer: ServiceOffer }) {
         <Unit value={p.days} label="days" urgent={urgent} />
         <Unit value={p.hours} label="hrs" urgent={urgent} />
         <Unit value={p.minutes} label="min" urgent={urgent} />
-        <Unit value={p.seconds} label="sec" urgent={urgent} />
       </div>
     </div>
   );
@@ -176,8 +177,9 @@ const OfferCard = memo(function OfferCard({ service, offer, phase, index }: Offe
  * starts flips to "Live now", and one that ends disappears without a page reload.
  */
 export function TreatmentOffersSection() {
-  const { data = [] } = useServices();
-  const now = useNow(1000);
+  const { data = [], isLoading } = useServices();
+  // Coarse clock for ordering / phase flips; each card's Countdown ticks every second on its own.
+  const now = useNow(15_000);
   const scroller = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [edges, setEdges] = useState({ start: true, end: false });
@@ -221,6 +223,7 @@ export function TreatmentOffersSection() {
     };
   }, [count]);
 
+  if (isLoading) return <OffersSkeleton />;
   if (count === 0) return null;
 
   const anyActive = offers.some((o) => o.phase === 'active');
@@ -324,6 +327,40 @@ export function TreatmentOffersSection() {
   );
 }
 
+/** Placeholder with the same shape as the offers strip, shown while treatments load (avoids a layout jump). */
+function OffersSkeleton() {
+  return (
+    <section className="relative overflow-hidden py-14 sm:py-20" aria-busy="true" aria-label="Loading offers">
+      <div className="container-page relative">
+        <Skeleton className="h-6 w-44 rounded-full" />
+        <Skeleton className="mt-4 h-9 w-full max-w-md" />
+        <Skeleton className="mt-3 h-4 w-full max-w-xl" />
+        <Skeleton className="mt-2 h-4 w-2/3 max-w-sm" />
+        <div className="-mx-4 mt-8 flex gap-4 overflow-hidden px-4 pt-2 pb-6 sm:-mx-6 sm:gap-5 sm:px-6">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="w-[84%] max-w-[21rem] shrink-0 rounded-[1.75rem] border border-slate-200 bg-surface p-5 shadow-soft sm:w-[21rem] dark:border-white/10">
+              <div className="flex items-center justify-between">
+                <Skeleton className="size-11 rounded-2xl" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+              <Skeleton className="mt-5 h-14 w-36" />
+              <Skeleton className="mt-4 h-5 w-3/4" />
+              <Skeleton className="mt-2 h-4 w-1/2" />
+              <div className="mt-6 border-t-2 border-dashed border-slate-200/80 pt-4 dark:border-white/10">
+                <Skeleton className="h-4 w-28" />
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {[0, 1, 2].map((j) => <Skeleton key={j} className="h-14" />)}
+                </div>
+                <Skeleton className="mt-4 h-12 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Small "30% off · till 15 Dec" tag for treatment lists (no price). */
 export function TreatmentOfferTag({ offer, className }: { offer?: ServiceOffer | null; className?: string }) {
   const now = useNow(60_000);
@@ -343,8 +380,9 @@ export function TreatmentFee({ service, className }: { service: Pick<DentalServi
   const now = useNow(60_000);
   const fee = service.consultationFee;
   const live = liveOffer(service.offer, now);
+  // No listed price: short text only; the offer tag beside it shows the percentage.
   if (!hasFee(fee) || !live || offerPhase(live, now) !== 'active') {
-    return <span className={cn('font-semibold text-ink', className)}>{formatFee(fee)}</span>;
+    return <span className={cn('whitespace-nowrap font-semibold text-ink', className)}>{formatFee(fee)}</span>;
   }
   return (
     <span className={cn('inline-flex items-baseline gap-1.5', className)}>

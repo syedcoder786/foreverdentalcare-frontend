@@ -7,6 +7,8 @@ import type {
   PatientAuthPayload,
   PatientBookingRequest,
   PatientProfile,
+  PaymentCheckout,
+  RazorpaySuccess,
 } from '../types';
 import { apiClient, unwrap } from './apiClient';
 
@@ -27,4 +29,17 @@ export const patientApi = {
   appointments: () => unwrap(apiClient.get<ApiResponse<PatientAppointment[]>>('/api/patient/appointments')),
   book: (payload: PatientBookingRequest) =>
     unwrap(apiClient.post<ApiResponse<BookingConfirmation>>('/api/patient/appointments', payload)),
+
+  // Online payment of a booking awaiting payment
+  resumeCheckout: (id: number) =>
+    unwrap(apiClient.post<ApiResponse<PaymentCheckout>>(`/api/patient/appointments/${id}/payment/checkout`)),
+  verifyPayment: (id: number, r: RazorpaySuccess) =>
+    unwrap(apiClient.post<ApiResponse<BookingConfirmation>>(`/api/patient/appointments/${id}/payment/verify`, {
+      razorpayOrderId: r.razorpay_order_id,
+      razorpayPaymentId: r.razorpay_payment_id,
+      razorpaySignature: r.razorpay_signature,
+    })),
+  payAtClinic: (id: number) =>
+    unwrap(apiClient.post<ApiResponse<BookingConfirmation>>(`/api/patient/appointments/${id}/payment/pay-at-clinic`)),
+  cancelHold: (id: number) => apiClient.post(`/api/patient/appointments/${id}/payment/cancel`),
 };

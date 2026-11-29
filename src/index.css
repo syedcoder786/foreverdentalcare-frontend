@@ -40,6 +40,76 @@
   --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-marquee: marquee 32s linear infinite;
   --animate-shine: shine 3.8s ease-in-out infinite;
+  /* Ambient loops (blobs, floating cards). Pure CSS transforms run on the compositor thread, so unlike JS-driven
+     infinite animations they cost no main-thread work per frame. Pair with motion-reduce:animate-none. */
+  --animate-float: float 5s ease-in-out infinite;
+  --animate-float-slow: float-down 6s ease-in-out 0.5s infinite;
+  --animate-aurora-a: aurora-a 16s ease-in-out infinite;
+  --animate-aurora-b: aurora-b 18s ease-in-out infinite;
+  --animate-blob-pulse: blob-pulse 10s ease-in-out infinite;
+  --animate-blob-drift: blob-drift 14s ease-in-out infinite;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  @keyframes float-down {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(7px);
+    }
+  }
+
+  @keyframes aurora-a {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(-40px, 30px, 0) scale(1.08);
+    }
+  }
+
+  @keyframes aurora-b {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(50px, -24px, 0) scale(1.1);
+    }
+  }
+
+  @keyframes blob-pulse {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.8;
+    }
+    50% {
+      transform: scale(1.15);
+      opacity: 1;
+    }
+  }
+
+  @keyframes blob-drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(40px, 0, 0);
+    }
+  }
 
   @keyframes marquee {
     from {
@@ -148,11 +218,16 @@
     @apply bg-canvas font-sans text-ink antialiased;
   }
   /* Ambient aurora behind dark-mode pages. */
-  .dark body {
+  /* A fixed layer instead of `background-attachment: fixed`, which repaints the whole page on every scroll frame. */
+  .dark body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-image:
       radial-gradient(60rem 30rem at 85% -10%, rgb(20 157 143 / 0.14), transparent 70%),
       radial-gradient(50rem 28rem at -10% 40%, rgb(76 141 234 / 0.08), transparent 70%);
-    background-attachment: fixed;
   }
   h1,
   h2,
@@ -218,6 +293,16 @@
 
 .dark .skeleton::after {
   background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+}
+
+/* Story progress bar on the upcoming-appointment slider (transform-only, pausable via animation-play-state). */
+@keyframes story-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes skeleton-sweep {

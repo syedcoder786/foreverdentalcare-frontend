@@ -91,9 +91,6 @@ export const serviceSchema = z.object({
   if (v.offerStartDate && v.offerEndDate && v.offerEndDate < v.offerStartDate) {
     ctx.addIssue({ code: 'custom', path: ['offerEndDate'], message: 'The offer must end on or after its start date' });
   }
-  if (!v.consultationFee || Number(v.consultationFee) <= 0) {
-    ctx.addIssue({ code: 'custom', path: ['consultationFee'], message: 'Set a fee for this treatment to give a percentage off' });
-  }
 });
 
 export type ServiceFormValues = z.infer<typeof serviceSchema>;

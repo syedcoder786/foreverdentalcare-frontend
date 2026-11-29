@@ -35,21 +35,19 @@ const APPOINTMENT_DEFAULTS: TemplateParamSource[] = ['PATIENT_NAME', 'SERVICE_NA
 const MARKETING_DEFAULTS: TemplateParamSource[] = ['PATIENT_FIRST_NAME', 'CUSTOM_TEXT', 'CUSTOM_TEXT', 'CUSTOM_TEXT'];
 
 const PURPOSE_HELP: Record<TemplatePurpose, string> = {
-  APPOINTMENT_RECEIVED: 'Sent right after a patient books (appointment is pending).',
-  APPOINTMENT_CONFIRMED: 'Sent when you confirm an appointment.',
+  APPOINTMENT_CONFIRMED: 'Sent when an appointment is confirmed: right after booking, or once its online payment goes through.',
   APPOINTMENT_CANCELLED: 'Sent when you cancel an appointment.',
   APPOINTMENT_RESCHEDULED: 'Sent when you move an appointment to a new date or time.',
   MARKETING: 'Sent as a campaign to all patients.',
 };
 
 export const PURPOSE_LABELS: Record<TemplatePurpose, string> = {
-  APPOINTMENT_RECEIVED: 'Appointment received',
   APPOINTMENT_CONFIRMED: 'Appointment confirmed',
   APPOINTMENT_CANCELLED: 'Appointment cancelled',
   APPOINTMENT_RESCHEDULED: 'Appointment rescheduled',
   MARKETING: 'Marketing',
 };
-export const AUTOMATIC_PURPOSES: TemplatePurpose[] = ['APPOINTMENT_RECEIVED', 'APPOINTMENT_CONFIRMED', 'APPOINTMENT_CANCELLED', 'APPOINTMENT_RESCHEDULED'];
+export const AUTOMATIC_PURPOSES: TemplatePurpose[] = ['APPOINTMENT_CONFIRMED', 'APPOINTMENT_CANCELLED', 'APPOINTMENT_RESCHEDULED'];
 
 function resize(list: TemplateParam[], count: number, defaults: TemplateParamSource[], offset = 0): TemplateParam[] {
   const next = list.slice(0, count);

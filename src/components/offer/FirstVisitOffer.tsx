@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight, BadgePercent, Check, Sparkles, X } from 'lucide-react';
-import { discountedFee, hasFee, useFirstVisitOffer } from '../../hooks/useFirstVisitOffer';
+import { discountedFee, hasFee, useFirstVisitOffer, type FirstVisitOffer } from '../../hooks/useFirstVisitOffer';
 import { EASE_OUT } from '../motion/Reveal';
 import { formatRupees } from '../../utils/format';
 import { cn } from '../../utils/cn';
-import { feeParts, offerCoversDate, offerRange, type FeeSnapshot } from '../../utils/offers';
-import type { ServiceOffer } from '../../types';
+import { feeParts, offerCoversDate, offerRange, type FeePart, type FeeSnapshot } from '../../utils/offers';
+import type { BookingConfirmation, ServiceOffer } from '../../types';
 
 /** "~~₹500~~ ₹250" */
 function PriceTag({ fee, percent, className, strikeClassName }: { fee: number; percent: number; className?: string; strikeClassName?: string }) {
@@ -48,13 +48,13 @@ export function HeroOfferCard() {
       style={{ y, rotate }}
       className="absolute top-[38%] -right-2 z-10 hidden sm:-right-8 sm:block"
     >
-      <motion.div animate={reduce ? undefined : { y: [0, -6, 0] }} transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut', delay: 1 }}>
+      <div className="animate-float [animation-delay:1s] [animation-duration:5.5s] motion-reduce:animate-none">
         <Link
           to="/book"
           aria-label={`${offer.percent}% off your first consultation when you book online. Book now`}
           className="group relative block rounded-3xl bg-gradient-to-br from-amber-300 via-brand-400 to-sky-soft-500 p-px shadow-lift transition-transform duration-300 hover:-translate-y-1 hover:shadow-glow"
         >
-          <span className="relative block w-52 overflow-hidden rounded-[23px] bg-surface/95 p-4 backdrop-blur-md sm:w-56">
+          <span className="relative block w-52 overflow-hidden rounded-[23px] bg-surface p-4 sm:w-56">
             <Shine />
             <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.16em] text-amber-700 uppercase dark:text-amber-300">
               <Sparkles className="size-3.5" aria-hidden />
@@ -77,7 +77,7 @@ export function HeroOfferCard() {
             </span>
           </span>
         </Link>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }
@@ -187,7 +187,7 @@ export function BookingOfferNote() {
 /** Doctor / treatment fee with the first-visit price next to it, for choice cards. */
 export function FeeWithOffer({ fee }: { fee?: number | null }) {
   const offer = useFirstVisitOffer();
-  if (fee == null) return <span>Fee discussed at consultation</span>;
+  if (fee == null) return <span>Fee at consultation</span>;
   if (!offer || offer.pendingFirst || !hasFee(fee)) return <span>{formatRupees(fee)}</span>;
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -201,6 +201,46 @@ interface BreakdownService {
   name: string;
   consultationFee?: number | null;
   offer?: ServiceOffer | null;
+}
+
+/**
+ * How the booking will be paid, as the fee summary sees it:
+ * ONLINE: consultation fee now (offers apply); AT_CLINIC: everything at the visit (no offers);
+ * NONE: online payment isn't available for this booking, so it's paid at the clinic and offers still apply.
+ */
+export type FeePaymentMode = 'ONLINE' | 'AT_CLINIC' | 'NONE';
+
+export interface BookingFees {
+  /** First-visit percent off the consultation fee, when it applies. */
+  firstVisit: number | null;
+  /** Consultation fee after the first-visit discount; null when the doctor has no listed fee. */
+  consultFinal: number | null;
+  /** Treatment offer that is running or scheduled (for hints). */
+  tOffer: ServiceOffer | null;
+  /** Treatment offer percent, when it covers the chosen date and applies. */
+  tPercent: number | null;
+  /** Treatment fee after its offer; null when the treatment has no listed fee. */
+  treatFinal: number | null;
+  /** Everything after discounts; null when no fee is listed at all. */
+  total: number | null;
+}
+
+/** Same rules and rounding as the server (AppointmentService / FirstVisitOfferService). */
+export function computeFees(
+  firstVisitOffer: FirstVisitOffer | null,
+  doctorFee: number | null | undefined,
+  service: BreakdownService | undefined,
+  date: string | undefined,
+  offersApply: boolean,
+): BookingFees {
+  const firstVisit = offersApply && !!firstVisitOffer && !firstVisitOffer.pendingFirst && hasFee(doctorFee) ? firstVisitOffer.percent : null;
+  const consultFinal = hasFee(doctorFee) ? (firstVisit ? discountedFee(doctorFee, firstVisit) : doctorFee) : null;
+  const tFee = service?.consultationFee;
+  const tOffer = service?.offer && service.offer.status !== 'ENDED' ? service.offer : null;
+  const tPercent = offersApply && offerCoversDate(tOffer, date) ? tOffer!.percent : null;
+  const treatFinal = hasFee(tFee) ? (tPercent ? discountedFee(tFee, tPercent) : tFee) : null;
+  const total = consultFinal == null && treatFinal == null ? null : (consultFinal ?? 0) + (treatFinal ?? 0);
+  return { firstVisit, consultFinal, tOffer, tPercent, treatFinal, total };
 }
 
 function Line({ label, amount, struck, after, accent, sub }: { label: ReactNode; amount: ReactNode; struck?: boolean; after?: ReactNode; accent?: boolean; sub?: ReactNode }) {
@@ -223,22 +263,25 @@ function Line({ label, amount, struck, after, accent, sub }: { label: ReactNode;
   );
 }
 
-/**
- * Fee summary above the submit button: the doctor's consultation fee (with the online first-visit discount) and the
- * treatment fee (with a treatment offer covering the chosen date), then the estimated total.
- */
-export function FeeBreakdown({ doctorName, doctorFee, service, date }: { doctorName: string; doctorFee?: number | null; service?: BreakdownService; date?: string }) {
-  const offer = useFirstVisitOffer();
-  const firstVisit = !!offer && !offer.pendingFirst && hasFee(doctorFee) ? offer.percent : null;
-  const consultFinal = hasFee(doctorFee) ? (firstVisit ? discountedFee(doctorFee, firstVisit) : doctorFee) : null;
+const rupees = (n: number) => (n === 0 ? 'Free' : formatRupees(n));
 
+/**
+ * Fee summary above the submit button: the doctor's consultation fee (with the first-visit discount) and the
+ * treatment fee (with a treatment offer covering the chosen date), then what is paid now and at the clinic.
+ */
+export function FeeBreakdown({ doctorName, doctorFee, service, date, payment = 'NONE' }: {
+  doctorName: string;
+  doctorFee?: number | null;
+  service?: BreakdownService;
+  date?: string;
+  payment?: FeePaymentMode;
+}) {
+  const offer = useFirstVisitOffer();
+  const { firstVisit, consultFinal, tOffer, tPercent, treatFinal, total } = computeFees(offer, doctorFee, service, date, payment !== 'AT_CLINIC');
+  const missed = payment === 'AT_CLINIC' ? computeFees(offer, doctorFee, service, date, true) : null;
+  const missedOffers = !!missed && (!!missed.firstVisit || !!missed.tPercent);
   const tFee = service?.consultationFee;
-  const tOffer = service?.offer && service.offer.status !== 'ENDED' ? service.offer : null;
-  const tPercent = hasFee(tFee) && offerCoversDate(tOffer, date) ? tOffer!.percent : null;
-  const treatFinal = hasFee(tFee) ? (tPercent ? discountedFee(tFee, tPercent) : tFee) : null;
-  const total = consultFinal == null && treatFinal == null ? null : (consultFinal ?? 0) + (treatFinal ?? 0);
   const anyDiscount = !!firstVisit || !!tPercent;
-  const rupees = (n: number) => (n === 0 ? 'Free' : formatRupees(n));
 
   return (
     <motion.div
@@ -254,53 +297,72 @@ export function FeeBreakdown({ doctorName, doctorFee, service, date }: { doctorN
         <dl className="mt-3 space-y-2 text-sm">
           <Line
             label={`Consultation · ${doctorName}`}
-            amount={doctorFee == null ? 'At consultation' : formatRupees(doctorFee)}
+            amount={doctorFee == null ? 'Fee at consultation' : formatRupees(doctorFee)}
             struck={!!firstVisit && consultFinal != null}
             after={consultFinal != null ? rupees(consultFinal) : null}
           />
           {firstVisit && hasFee(doctorFee) && (
-            <Line label={<><Sparkles className="mr-1 inline size-4" aria-hidden />First visit online offer ({firstVisit}% off)</>} amount={`-${formatRupees(doctorFee - consultFinal!)}`} accent />
+            <Line label={<><Sparkles className="mr-1 inline size-4" aria-hidden />First visit offer ({firstVisit}% off)</>} amount={`-${formatRupees(doctorFee - consultFinal!)}`} accent />
           )}
 
           {service && (
             <>
               <Line
                 label={`Treatment · ${service.name}`}
-                amount={tFee == null ? 'At consultation' : formatRupees(tFee)}
+                amount={tFee == null ? 'Fee at consultation' : formatRupees(tFee)}
                 struck={!!tPercent && treatFinal != null}
                 after={treatFinal != null ? rupees(treatFinal) : null}
               />
-              {tPercent && hasFee(tFee) && (
+              {tPercent && (
                 <Line
                   label={<><Sparkles className="mr-1 inline size-4" aria-hidden />Treatment offer ({tPercent}% off)</>}
-                  sub={`For appointments ${offerRange(tOffer!)}`}
-                  amount={`-${formatRupees(tFee - treatFinal!)}`}
+                  sub={hasFee(tFee) ? `For appointments ${offerRange(tOffer!)}` : 'Applied to the treatment fee at the clinic'}
+                  amount={hasFee(tFee) ? `-${formatRupees(tFee - treatFinal!)}` : `${tPercent}% off`}
                   accent
                 />
               )}
             </>
           )}
 
-          {total != null && (
-            <div className="flex items-center justify-between border-t border-dashed border-slate-200 pt-2 dark:border-white/10">
-              <dt className="font-semibold text-ink">Estimated total at the clinic</dt>
-              <dd className="font-display text-2xl font-semibold text-ink">{rupees(total)}</dd>
+          {payment === 'ONLINE' && consultFinal != null ? (
+            <div className="space-y-1.5 border-t border-dashed border-slate-200 pt-2 dark:border-white/10">
+              <div className="flex items-center justify-between">
+                <dt className="font-semibold text-ink">Pay now online</dt>
+                <dd className="font-display text-2xl font-semibold text-ink">{rupees(consultFinal)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-muted">Pay at the clinic</dt>
+                <dd className="text-right font-medium text-ink">
+                  {treatFinal != null ? rupees(treatFinal) : service ? 'Treatment fee at consultation' : '-'}
+                </dd>
+              </div>
             </div>
-          )}
+          ) : total != null ? (
+            <div className="flex items-center justify-between border-t border-dashed border-slate-200 pt-2 dark:border-white/10">
+              <dt className="font-semibold text-ink">Pay at the clinic</dt>
+              <dd className="text-right font-display text-2xl font-semibold text-ink">
+                {rupees(total)}
+                {service && tFee == null && <span className="block font-sans text-xs font-normal text-muted">+ treatment fee at consultation</span>}
+              </dd>
+            </div>
+          ) : null}
         </dl>
 
         <div className="mt-3 space-y-1 text-xs text-muted">
-          {offer && !offer.pendingFirst && !hasFee(doctorFee) && (
-            <p>The {offer.percent}% online first-visit discount applies only to doctors with a listed consultation fee.</p>
+          {missedOffers && (
+            <p className="font-medium text-amber-700 dark:text-amber-300">Offers apply only when you pay the consultation fee online.</p>
           )}
-          {offer?.pendingFirst && <p>Your first-visit discount is already reserved for your pending appointment.</p>}
-          {tOffer && hasFee(tFee) && !tPercent && (
+          {payment !== 'AT_CLINIC' && offer && !offer.pendingFirst && !hasFee(doctorFee) && (
+            <p>The {offer.percent}% first-visit discount applies only to doctors with a listed consultation fee.</p>
+          )}
+          {offer?.pendingFirst && <p>Your first-visit discount is reserved for a booking that is waiting for payment.</p>}
+          {payment !== 'AT_CLINIC' && tOffer && !offerCoversDate(tOffer, date) && (
             <p className="font-medium text-amber-700 dark:text-amber-300">
               {tOffer.percent}% off {service!.name} for appointments {offerRange(tOffer)}.{' '}
               {date ? 'Pick a date in that range to get it.' : 'Pick a date in that range.'}
             </p>
           )}
-          {service && tFee == null && doctorFee == null && <p>Fees are discussed at the consultation.</p>}
+          {service && tFee == null && doctorFee == null && <p>Fees are set at the consultation.</p>}
         </div>
       </div>
     </motion.div>
@@ -308,26 +370,66 @@ export function FeeBreakdown({ doctorName, doctorFee, service, date }: { doctorN
 }
 
 /** Fee lines inside the booking confirmation, from what the server saved on the appointment. */
-export function BookingSuccessOffer({ snapshot }: { snapshot: FeeSnapshot }) {
+export function BookingSuccessOffer({ snapshot }: { snapshot: FeeSnapshot & Pick<BookingConfirmation, 'paymentStatus' | 'amountPaid'> }) {
   const { consultation, treatment, total } = feeParts(snapshot);
-  if (total == null) return null;
+  const paid = snapshot.paymentStatus === 'PAID';
+  const dueAtClinic = paid ? treatment.final : total;
+  if (!paid && total == null && !treatment.percent) return null;
+  const pill = 'flex flex-wrap items-center justify-center gap-2 rounded-full bg-amber-50 px-4 py-2 font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-400/10 dark:ring-amber-400/25';
   return (
     <div className="mx-auto mt-5 max-w-md space-y-2 text-sm">
+      {paid && (
+        <p className="flex flex-wrap items-center justify-center gap-2 rounded-full bg-emerald-50 px-4 py-2 font-semibold text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-400/10 dark:ring-emerald-400/25">
+          <Check className="size-4" aria-hidden />
+          Paid online: {rupees(snapshot.amountPaid ?? consultation.final ?? 0)}
+        </p>
+      )}
       {consultation.percent && (
-        <p className="flex flex-wrap items-center justify-center gap-2 rounded-full bg-amber-50 px-4 py-2 font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/25">
+        <p className={pill}>
           <Sparkles className="size-4" aria-hidden />
-          Booked online: {consultation.percent}% off your first consultation
+          First visit: {consultation.percent}% off your consultation
         </p>
       )}
       {treatment.percent && (
-        <p className="flex flex-wrap items-center justify-center gap-2 rounded-full bg-amber-50 px-4 py-2 font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/25">
+        <p className={pill}>
           <BadgePercent className="size-4" aria-hidden />
-          Treatment offer: {treatment.percent}% off
+          Treatment offer: {treatment.percent}% off{treatment.fee == null ? ', applied at the clinic' : ''}
         </p>
       )}
-      <p className="text-muted">
-        Estimated total at the clinic: <strong className="text-ink">{total === 0 ? 'Free' : formatRupees(total)}</strong>
-      </p>
+      <ClinicDue
+        consultation={paid ? undefined : consultation}
+        treatment={treatment}
+        total={dueAtClinic}
+      />
+    </div>
+  );
+}
+
+/** "To pay at the clinic": consultation (unless paid online) and treatment, each with its price or "at consultation". */
+function ClinicDue({ consultation, treatment, total }: { consultation?: FeePart; treatment: FeePart; total: number | null }) {
+  const row = (label: string, part: FeePart) => (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right font-medium text-ink">
+        {part.final != null ? rupees(part.final) : 'Fee at consultation'}
+        {part.percent && part.fee == null && <span className="ml-1 text-xs font-semibold text-amber-700 dark:text-amber-300">{part.percent}% off</span>}
+      </dd>
+    </div>
+  );
+  const allListed = (consultation ? consultation.final != null : true) && treatment.final != null;
+  return (
+    <div className="mx-auto mt-3 max-w-xs rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-left dark:border-white/10 dark:bg-white/[0.03]">
+      <p className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">To pay at the clinic</p>
+      <dl className="space-y-1">
+        {consultation && row('Consultation', consultation)}
+        {row('Treatment', treatment)}
+        {total != null && consultation && (
+          <div className="flex items-baseline justify-between gap-4 border-t border-dashed border-slate-200 pt-1 dark:border-white/10">
+            <dt className="font-semibold text-ink">{allListed ? 'Total' : 'Total so far'}</dt>
+            <dd className="font-semibold text-ink">{rupees(total)}{!allListed && <span className="font-normal text-muted"> + treatment</span>}</dd>
+          </div>
+        )}
+      </dl>
     </div>
   );
 }
@@ -366,7 +468,7 @@ export function FloatingOfferPill() {
           className="fixed bottom-4 left-4 z-30 max-w-[calc(100vw-6.5rem)]"
         >
           <div className="relative rounded-full bg-gradient-to-r from-amber-300 via-brand-400 to-sky-soft-500 p-px shadow-lift">
-            <div className="relative flex items-center gap-1 rounded-full bg-surface/95 py-1.5 pr-1.5 pl-1.5 backdrop-blur-md">
+            <div className="relative flex items-center gap-1 rounded-full bg-surface py-1.5 pr-1.5 pl-1.5">
               <Shine />
               <Link to="/book" className="flex min-w-0 items-center gap-2.5 pr-1">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[11px] font-extrabold text-amber-950">

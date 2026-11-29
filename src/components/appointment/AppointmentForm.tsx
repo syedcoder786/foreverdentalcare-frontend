@@ -3,11 +3,11 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Clock, Send, UserRound } from 'lucide-react';
+import { CalendarCheck2, Check, Clock, CreditCard, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { BookingConfirmation, ClinicSettings, PatientProfile } from '../../types';
+import type { BookingConfirmation, ClinicSettings, PatientProfile, PaymentCheckout, PaymentMethod } from '../../types';
 import { usePatientBookAppointment } from '../../hooks/usePatientData';
-import { formatPhone } from '../../utils/format';
+import { formatPhone, formatRupees } from '../../utils/format';
 import { createAppointmentSchema, type AppointmentFormValues } from '../../utils/validation';
 import { parseApiError } from '../../utils/errors';
 import { addDays, todayInZone } from '../../utils/dates';
@@ -18,7 +18,10 @@ import { Alert, ErrorMessage } from '../ui/Alert';
 import { Skeleton } from '../ui/Spinner';
 import { SlotPicker } from './SlotPicker';
 import { BookingSuccess } from './BookingSuccess';
-import { FeeBreakdown, FeeWithOffer } from '../offer/FirstVisitOffer';
+import { FeeBreakdown, FeeWithOffer, computeFees } from '../offer/FirstVisitOffer';
+import { AwaitingPayment, PaymentChoice } from './PaymentChoice';
+import { useBookingPayment, usePaymentConfig } from '../../hooks/useBookingPayment';
+import { hasFee, useFirstVisitOffer } from '../../hooks/useFirstVisitOffer';
 import { TreatmentFee, TreatmentOfferTag } from '../offer/TreatmentOffers';
 import { DoctorAvatar } from '../doctors/DoctorCard';
 import { CmsIcon } from '../content/CmsIcon';
@@ -41,7 +44,7 @@ interface AppointmentFormProps {
 }
 
 const FIELD_NAMES = ['fullName', 'phone', 'email', 'specialtyId', 'doctorId', 'serviceId', 'appointmentDate', 'appointmentTime', 'message', 'consent'] as const;
-const DEFAULT_CONSENT = 'I agree that the clinic may store and use the information above to process my appointment request and contact me about it.';
+const DEFAULT_CONSENT = 'I agree that the clinic may store and use the information above to manage my appointment and contact me about it.';
 
 function Step({ n, title, done, children, disabled }: { n: number; title: string; done?: boolean; disabled?: boolean; children: ReactNode }) {
   return (
@@ -104,6 +107,12 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
   );
   const queryClient = useQueryClient();
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
+  /** Booked with "Pay online" but the payment window was closed: the slot is held while they decide. */
+  const [held, setHeld] = useState<{ booking: BookingConfirmation; checkout: PaymentCheckout; notice?: string | null } | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('ONLINE');
+  const paymentConfig = usePaymentConfig();
+  const payment = useBookingPayment();
+  const firstVisitOffer = useFirstVisitOffer();
   const [formError, setFormError] = useState<string | null>(null);
   const prefilled = useRef({ specialty: false, doctor: false, service: false });
 
@@ -187,11 +196,17 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
     const card = document.getElementById('booking-form');
     if (card) card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     else window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-    toast.success('Appointment request sent. The clinic will contact you to confirm.');
+    if (confirmation.status === 'CONFIRMED') toast.success('Your appointment is confirmed.');
   }, [confirmation]);
 
   const selectedDoctor = doctors.data?.find((d) => String(d.id) === doctorId);
   const selectedService = services.data?.find((s) => String(s.id) === serviceId);
+  // Online payment is offered to signed-in patients when it's switched on and the doctor has a consultation fee.
+  const onlineAvailable = !!patient && !!paymentConfig.data?.onlinePaymentEnabled && hasFee(selectedDoctor?.consultationFee);
+  const method: PaymentMethod = onlineAvailable ? paymentMethod : 'AT_CLINIC';
+  const payNow = onlineAvailable && method === 'ONLINE'
+    ? computeFees(firstVisitOffer, selectedDoctor?.consultationFee, selectedService, date, true).consultFinal
+    : null;
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -205,14 +220,26 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
         consent: values.consent,
       };
       const result = patient
-        ? await patientMutation.mutateAsync(booking)
+        ? await patientMutation.mutateAsync({ ...booking, paymentMethod: method })
         : await publicMutation.mutateAsync({
             ...booking,
             fullName: values.fullName.trim(),
             phone: values.phone.trim(),
             email: values.email?.trim() || undefined,
           });
-      setConfirmation(result);
+      if (!result.checkout) {
+        setConfirmation(result);
+        return;
+      }
+      // Slot held: open Razorpay straight away.
+      const checkout = result.checkout;
+      try {
+        const paid = await payment.pay(checkout);
+        if (paid.kind === 'settled') setConfirmation(paid.confirmation);
+        else setHeld({ booking: result, checkout, notice: paid.message });
+      } catch (payErr) {
+        setHeld({ booking: result, checkout, notice: getErrorMessage(payErr) });
+      }
     } catch (err) {
       const parsed = parseApiError(err);
       let mapped = false;
@@ -230,7 +257,26 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
       }
       setFormError(mapped ? 'Please review the highlighted fields.' : parsed.message);
     }
-  }, () => toast.error('Please complete the highlighted fields to send your request.', { title: 'Almost there' }));
+  }, () => toast.error('Please complete the highlighted fields to book.', { title: 'Almost there' }));
+
+  if (held && !confirmation) {
+    return (
+      <AwaitingPayment
+        booking={held.booking}
+        checkout={held.checkout}
+        notice={held.notice}
+        onSettled={(c) => {
+          setHeld(null);
+          setConfirmation(c);
+        }}
+        onRestart={() => {
+          setHeld(null);
+          setValue('appointmentTime', '');
+          queryClient.invalidateQueries({ queryKey: ['public', 'availability'] });
+        }}
+      />
+    );
+  }
 
   if (confirmation) {
     return (
@@ -239,6 +285,7 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
         clinic={clinic}
         onBookAnother={() => {
           setConfirmation(null);
+          setHeld(null);
           reset(defaults);
           mutation.reset();
         }}
@@ -247,7 +294,7 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-8" aria-label="Appointment request form">
+    <form onSubmit={onSubmit} noValidate className="space-y-8" aria-label="Appointment booking form">
       <Step n={1} title="Choose a specialty" done={Boolean(specialtyId)}>
         {specialties.isLoading ? (
           <Skeleton className="h-16" />
@@ -369,21 +416,53 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
         </div>
       </Step>
 
+      {onlineAvailable && selectedDoctor && (
+        <Step n={6} title="How would you like to pay?" done={false} disabled={!time}>
+          <PaymentChoice
+            value={method}
+            onChange={setPaymentMethod}
+            doctorFee={selectedDoctor.consultationFee}
+            service={selectedService}
+            date={date}
+          />
+        </Step>
+      )}
+
       {selectedDoctor && (
-        <FeeBreakdown doctorName={selectedDoctor.fullName} doctorFee={selectedDoctor.consultationFee} service={selectedService} date={date} />
+        <FeeBreakdown
+          doctorName={selectedDoctor.fullName}
+          doctorFee={selectedDoctor.consultationFee}
+          service={selectedService}
+          date={date}
+          payment={onlineAvailable ? method : 'NONE'}
+        />
       )}
 
       <Checkbox label={consentText || DEFAULT_CONSENT} error={errors.consent?.message} {...register('consent')} />
 
-      <AnimatePresence>{formError && <Alert tone="error" title="We couldn't submit your request">{formError}</Alert>}</AnimatePresence>
+      <AnimatePresence>{formError && <Alert tone="error" title="We couldn't book this appointment">{formError}</Alert>}</AnimatePresence>
 
       <motion.div layout className="flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-slate-500">
           {selectedService && selectedDoctor ? `${selectedService.name} with ${selectedDoctor.fullName}. ` : ''}
-          This is a request; the clinic will contact you to confirm.
+          {payNow != null && payNow > 0
+            ? 'Your slot is held for 10 minutes while you pay. It is confirmed as soon as the payment goes through.'
+            : 'Your appointment is confirmed straight away if the slot is still free.'}
         </p>
-        <Button type="submit" size="lg" loading={mutation.isPending} icon={<Send className="size-4" aria-hidden />} className="sm:min-w-56">
-          {mutation.isPending ? 'Sending request...' : 'Request appointment'}
+        <Button
+          type="submit"
+          size="lg"
+          loading={mutation.isPending || payment.busy === 'paying' || payment.busy === 'verifying'}
+          icon={payNow != null && payNow > 0 ? <CreditCard className="size-4" aria-hidden /> : <CalendarCheck2 className="size-4" aria-hidden />}
+          className="sm:min-w-56"
+        >
+          {mutation.isPending
+            ? 'Booking...'
+            : payment.busy === 'verifying'
+              ? 'Confirming payment...'
+              : payNow != null && payNow > 0
+                ? `Pay ${formatRupees(payNow)} & confirm`
+                : 'Confirm appointment'}
         </Button>
       </motion.div>
     </form>

@@ -11,17 +11,14 @@ const item = {
 export function PageHeader({ eyebrow, title, description, children }: { eyebrow?: string; title: string; description?: ReactNode; children?: ReactNode }) {
   return (
     <section className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-b from-brand-50/70 to-surface dark:from-brand-500/[0.07] dark:to-transparent">
-      <motion.div
+      {/* Ambient blobs: CSS keyframes run on the compositor, not the main thread. */}
+      <div
         aria-hidden
-        className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-sky-soft-100/60 blur-3xl dark:bg-sky-soft-500/15"
-        animate={{ scale: [1, 1.15, 1], opacity: [0.8, 1, 0.8] }}
-        transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute -top-24 -right-24 size-80 animate-blob-pulse rounded-full bg-sky-soft-100/60 blur-3xl will-change-transform motion-reduce:animate-none dark:bg-sky-soft-500/15"
       />
-      <motion.div
+      <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-32 left-1/4 size-72 rounded-full bg-brand-100/50 blur-3xl dark:bg-brand-500/10"
-        animate={{ x: [0, 40, 0] }}
-        transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute -bottom-32 left-1/4 size-72 animate-blob-drift rounded-full bg-brand-100/50 blur-3xl will-change-transform motion-reduce:animate-none dark:bg-brand-500/10"
       />
       <motion.div
         className="container-page relative py-14 sm:py-20"

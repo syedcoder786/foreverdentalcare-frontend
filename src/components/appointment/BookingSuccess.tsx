@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
-import { CalendarCheck2, Clock, Hash, Phone, Stethoscope, UserRound } from 'lucide-react';
+import { CalendarCheck2, Clock, CreditCard, Hash, Phone, RotateCcw, Stethoscope, UserRound } from 'lucide-react';
 import type { BookingConfirmation, ClinicSettings } from '../../types';
-import { formatDate, formatPhone, formatTime, telHref } from '../../utils/format';
+import { formatDate, formatPhone, formatRupees, formatTime, telHref } from '../../utils/format';
 import { Button, LinkButton } from '../ui/Button';
 import { BookingSuccessOffer } from '../offer/FirstVisitOffer';
 
@@ -12,6 +12,34 @@ interface BookingSuccessProps {
 }
 
 export function BookingSuccess({ confirmation, clinic, onBookAnother }: BookingSuccessProps) {
+  const paid = confirmation.paymentStatus === 'PAID';
+  const paidAmount = confirmation.amountPaid ?? 0;
+
+  // Rare: the payment arrived after the held slot had been released and taken by someone else.
+  if (confirmation.status !== 'CONFIRMED') {
+    const refunded = confirmation.paymentStatus === 'REFUNDED';
+    return (
+      <div className="animate-fade-up space-y-5 text-center" role="status" aria-live="polite">
+        <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-amber-50 text-amber-600"><RotateCcw className="size-8" aria-hidden /></span>
+        <div>
+          <h2 className="font-display text-2xl font-semibold text-ink">That slot is no longer available</h2>
+          <p className="mx-auto mt-2 max-w-md text-muted">
+            Your payment came through after the 10-minute hold ended, and the time was booked by someone else.{' '}
+            {refunded
+              ? `${formatRupees(paidAmount)} has been refunded to you automatically (it usually shows in 5-7 working days).`
+              : `${clinic.clinicName} will refund ${formatRupees(paidAmount)} to you.`}
+          </p>
+        </div>
+        <div className="flex flex-col justify-center gap-3 sm:flex-row">
+          <Button onClick={onBookAnother}>Choose another time</Button>
+          <LinkButton href={telHref(clinic.phone)} variant="outline" icon={<Phone className="size-4" aria-hidden />}>
+            Call {formatPhone(clinic.phone)}
+          </LinkButton>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="animate-fade-up text-center" role="status" aria-live="polite">
       <div className="relative mx-auto mb-6 flex size-20 items-center justify-center">
@@ -33,10 +61,13 @@ export function BookingSuccess({ confirmation, clinic, onBookAnother }: BookingS
           </svg>
         </motion.span>
       </div>
-      <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">Request received</h2>
+      <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">Appointment confirmed</h2>
       <p className="mx-auto mt-2 max-w-md text-muted">
-        Thank you. Your appointment request is <strong className="text-amber-700">pending confirmation</strong>.{' '}
-        {clinic.clinicName} will contact you to confirm the time.
+        {paid && paidAmount > 0 ? 'Payment received. ' : ''}
+        You&apos;re booked with <strong className="text-ink">{confirmation.doctorName}</strong> on{' '}
+        <strong className="text-ink">{formatDate(confirmation.appointmentDate)}</strong> at{' '}
+        <strong className="text-ink">{formatTime(confirmation.appointmentTime)}</strong>.
+        {!paid && ' Pay at the clinic during your visit.'}
       </p>
       <BookingSuccessOffer snapshot={confirmation} />
 
@@ -68,6 +99,16 @@ export function BookingSuccess({ confirmation, clinic, onBookAnother }: BookingS
             {formatTime(confirmation.appointmentTime)} - {formatTime(confirmation.endTime)}
           </dd>
         </div>
+        <div className="flex items-center gap-3">
+          <CreditCard className="size-4 text-brand-600" aria-hidden />
+          <dt className="text-slate-500">Payment</dt>
+          <dd className="ml-auto text-right font-semibold text-ink">
+            {paid ? (paidAmount > 0 ? `Paid online · ${formatRupees(paidAmount)}` : 'Nothing to pay online') : 'At the clinic'}
+          </dd>
+        </div>
+        {paid && confirmation.razorpayPaymentId && (
+          <p className="pl-7 text-xs break-all text-muted">Payment ID {confirmation.razorpayPaymentId}</p>
+        )}
       </dl>
 
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
@@ -75,7 +116,7 @@ export function BookingSuccess({ confirmation, clinic, onBookAnother }: BookingS
           Call {formatPhone(clinic.phone)}
         </LinkButton>
         <Button variant="secondary" onClick={onBookAnother}>
-          Request another appointment
+          Book another appointment
         </Button>
       </div>
     </div>

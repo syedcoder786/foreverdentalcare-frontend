@@ -19,6 +19,7 @@ const TITLES: Record<string, string> = {
   '/admin/gallery': 'Gallery',
   '/admin/seo': 'SEO settings',
   '/admin/whatsapp': 'WhatsApp',
+  '/admin/payments': 'Payments',
   '/admin/settings': 'Clinic settings',
   '/admin/database': 'Database',
   '/admin/storage': 'Image storage',

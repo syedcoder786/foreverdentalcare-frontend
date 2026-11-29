@@ -21,7 +21,7 @@ import { cn } from '../../../utils/cn';
 type View = 'day' | 'week' | 'month';
 
 const STATUS_STYLE: Record<Appointment['status'], string> = {
-  PENDING: 'opacity-100',
+  PAYMENT_PENDING: 'opacity-60 italic',
   CONFIRMED: 'opacity-100 font-semibold',
   COMPLETED: 'opacity-70',
   CANCELLED: 'opacity-40 line-through',

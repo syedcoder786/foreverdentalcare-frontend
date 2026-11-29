@@ -15,6 +15,7 @@ vi.mock('../services/publicApi', () => ({
     getDoctorServices: vi.fn(),
     getDoctorAvailability: vi.fn(),
     requestAppointment: vi.fn(),
+    getPaymentConfig: vi.fn().mockResolvedValue({ onlinePaymentEnabled: false }),
   },
 }));
 
@@ -112,23 +113,23 @@ describe('AppointmentForm (multi-doctor booking)', () => {
   it('shows validation errors and does not submit an empty form', async () => {
     renderWithProviders(<AppointmentForm clinic={clinic} />);
     await screen.findByRole('button', { name: 'Dentistry' });
-    await userEvent.click(screen.getByRole('button', { name: /request appointment/i }));
+    await userEvent.click(screen.getByRole('button', { name: /confirm appointment/i }));
     expect(await screen.findByText(/please choose a specialty/i)).toBeInTheDocument();
     expect(screen.getByText(/please enter your full name/i)).toBeInTheDocument();
     expect(screen.getByText(/please give consent/i)).toBeInTheDocument();
     expect(api.requestAppointment).not.toHaveBeenCalled();
   });
 
-  it('submits doctor and service and shows the pending confirmation', async () => {
+  it('submits doctor and service and shows the confirmation', async () => {
     api.requestAppointment.mockResolvedValue({
-      referenceId: 42, status: 'PENDING', serviceName: 'Root Canal Treatment', doctorName: 'Dr. Dentist',
+      referenceId: 42, status: 'CONFIRMED', serviceName: 'Root Canal Treatment', doctorName: 'Dr. Dentist',
       appointmentDate: DATE, appointmentTime: '10:00', endTime: '11:00',
     });
     renderWithProviders(<AppointmentForm clinic={clinic} />);
     const user = await walkToDetails();
-    await user.click(screen.getByRole('button', { name: /request appointment/i }));
+    await user.click(screen.getByRole('button', { name: /confirm appointment/i }));
 
-    expect(await screen.findByText(/request received/i)).toBeInTheDocument();
+    expect(await screen.findByText(/appointment confirmed/i)).toBeInTheDocument();
     expect(screen.getByText('#42')).toBeInTheDocument();
     expect(screen.getByText('Dr. Dentist')).toBeInTheDocument();
     expect(api.requestAppointment).toHaveBeenCalledWith(
@@ -140,7 +141,7 @@ describe('AppointmentForm (multi-doctor booking)', () => {
     api.requestAppointment.mockRejectedValue(httpError(409, { success: false, message: 'This time slot has just been booked. Please choose another time.' }));
     renderWithProviders(<AppointmentForm clinic={clinic} />);
     const user = await walkToDetails();
-    await user.click(screen.getByRole('button', { name: /request appointment/i }));
+    await user.click(screen.getByRole('button', { name: /confirm appointment/i }));
     expect(await screen.findByText(/just been booked/i)).toBeInTheDocument();
     expect(screen.getByText(/review the highlighted fields/i)).toBeInTheDocument();
   });
@@ -149,7 +150,7 @@ describe('AppointmentForm (multi-doctor booking)', () => {
     api.requestAppointment.mockRejectedValue(httpError(422, { success: false, message: 'Not available', errors: { appointmentTime: 'The doctor is not available at this time' } }));
     renderWithProviders(<AppointmentForm clinic={clinic} />);
     const user = await walkToDetails();
-    await user.click(screen.getByRole('button', { name: /request appointment/i }));
+    await user.click(screen.getByRole('button', { name: /confirm appointment/i }));
     expect(await screen.findByText('The doctor is not available at this time')).toBeInTheDocument();
   });
 
@@ -157,7 +158,7 @@ describe('AppointmentForm (multi-doctor booking)', () => {
     api.requestAppointment.mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'));
     renderWithProviders(<AppointmentForm clinic={clinic} />);
     const user = await walkToDetails();
-    await user.click(screen.getByRole('button', { name: /request appointment/i }));
+    await user.click(screen.getByRole('button', { name: /confirm appointment/i }));
     await waitFor(() => expect(screen.getByText(/unable to reach the server/i)).toBeInTheDocument());
   });
 

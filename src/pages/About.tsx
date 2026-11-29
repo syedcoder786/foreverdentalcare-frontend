@@ -35,7 +35,7 @@ function Gallery() {
       <motion.div layout className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {images.map((g) => (
           <motion.figure layout key={g.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="group relative aspect-square overflow-hidden rounded-2xl">
-            <img src={g.imageUrl} alt={g.caption ?? 'Clinic photo'} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <img src={g.imageUrl} alt={g.caption ?? 'Clinic photo'} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
             {g.caption && <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-3 text-sm text-white">{g.caption}</figcaption>}
           </motion.figure>
         ))}

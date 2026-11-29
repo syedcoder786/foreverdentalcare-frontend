@@ -129,7 +129,7 @@ export function ServiceFormModal({ open, service, onClose, onSaved }: Props) {
         </fieldset>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Input label="Treatment fee (₹)" optional inputMode="decimal" placeholder="Empty = 'Discussed at consultation'" hint="Charged on top of the doctor's consultation fee" error={errors.consultationFee?.message} {...register('consultationFee')} />
+          <Input label="Treatment fee (₹)" optional inputMode="decimal" placeholder="Empty = 'Fee at consultation'" hint="Charged on top of the doctor's consultation fee" error={errors.consultationFee?.message} {...register('consultationFee')} />
           <Input label="Estimated duration (minutes)" required inputMode="numeric" hint="Appointments occupy this time, rounded up to whole slots" error={errors.estimatedDuration?.message} {...register('estimatedDuration')} />
           <Select label="Icon" {...register('icon')}>
             {Object.entries(SERVICE_ICONS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
@@ -177,7 +177,7 @@ function OfferFields({ register, errors, values }: { register: FormApi['register
                   {pct}% off {values.name || 'this treatment'} · {offerRange({ startDate: values.offerStartDate, endDate: values.offerEndDate })}
                 </p>
                 <p className="text-slate-500">
-                  {fee > 0 ? <><s>{formatRupees(fee)}</s> {formatRupees(Math.round((fee * (100 - pct)) / 100))} · </> : null}
+                  {fee > 0 ? <><s>{formatRupees(fee)}</s> {formatRupees(Math.round((fee * (100 - pct)) / 100))} · </> : 'No fee listed, so only the percentage is shown · '}
                   <span className={cn('font-medium', phase === 'Running now' ? 'text-emerald-600' : phase === 'Ended' ? 'text-red-600' : 'text-amber-700')}>{phase}</span>
                   {phase === 'Ended' ? '. Hidden on the website.' : '. Shown on the home page with a countdown.'}
                 </p>

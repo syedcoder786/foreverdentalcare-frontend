@@ -13,7 +13,7 @@ import { cn } from '../../utils/cn';
 
 const SLIDE_MS = 7000;
 const HEADLINE = 'font-display text-[2.6rem] leading-[1.08] font-semibold text-ink sm:text-6xl lg:text-[4.25rem]';
-const PILL = 'inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-sm backdrop-blur';
+const PILL = 'inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-sm';
 const PILL_OFFER = `${PILL} border border-amber-200 bg-amber-50/90 text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300`;
 const BODY = 'mt-6 max-w-xl text-lg leading-relaxed text-muted';
 const PRIMARY = 'shadow-lg shadow-brand-700/25 hover:-translate-y-0.5 dark:shadow-brand-400/20';
@@ -44,12 +44,32 @@ function FirstVisitSlide({ percent }: { percent: number }) {
   );
 }
 
-function TreatmentSlide({ service, offer, now }: { service: DentalService; offer: ServiceOffer; now: number }) {
+/** The live "Ends in 2d 04h 10m 09s" pill. Owns the 1s timer so only this pill re-renders every second. */
+function SlideClock({ offer }: { offer: ServiceOffer }) {
+  const now = useNow(1000);
   const phase = offerPhase(offer, now);
   const p = countdownParts(phase === 'scheduled' ? offer.startsAt : offer.endsAt, now);
   const lastDay = phase === 'active' && p.days === 0;
-  const fee = service.consultationFee;
   const clock = `${p.days > 0 ? `${p.days}d ` : ''}${String(p.hours).padStart(2, '0')}h ${String(p.minutes).padStart(2, '0')}m ${String(p.seconds).padStart(2, '0')}s`;
+  return (
+    <p
+      className={cn(
+        'mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums ring-1',
+        lastDay
+          ? 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-400/10 dark:text-red-300 dark:ring-red-400/25'
+          : 'bg-surface/80 text-ink ring-slate-200 dark:ring-white/10',
+      )}
+      role="timer"
+    >
+      {lastDay ? <Flame className="size-4" aria-hidden /> : <Timer className="size-4" aria-hidden />}
+      {phase === 'scheduled' ? 'Starts in' : lastDay ? 'Last day! Ends in' : 'Ends in'} {clock}
+    </p>
+  );
+}
+
+function TreatmentSlide({ service, offer, now }: { service: DentalService; offer: ServiceOffer; now: number }) {
+  const phase = offerPhase(offer, now);
+  const fee = service.consultationFee;
   return (
     <div>
       <p className={PILL_OFFER}>
@@ -77,18 +97,7 @@ function TreatmentSlide({ service, offer, now }: { service: DentalService; offer
         )}
         . <strong className="font-semibold text-ink">Hurry, book before all slots are booked.</strong>
       </p>
-      <p
-        className={cn(
-          'mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums ring-1',
-          lastDay
-            ? 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-400/10 dark:text-red-300 dark:ring-red-400/25'
-            : 'bg-surface/80 text-ink ring-slate-200 dark:ring-white/10',
-        )}
-        role="timer"
-      >
-        {lastDay ? <Flame className="size-4" aria-hidden /> : <Timer className="size-4" aria-hidden />}
-        {phase === 'scheduled' ? 'Starts in' : lastDay ? 'Last day! Ends in' : 'Ends in'} {clock}
-      </p>
+      <SlideClock offer={offer} />
       <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
         <LinkButton to={bookHref(service)} size="lg" className={PRIMARY} icon={<CalendarPlus className="size-5" aria-hidden />}>
           {phase === 'active' ? 'Book now' : `Book from ${shortDate(offer.startDate)}`}
@@ -109,7 +118,8 @@ function TreatmentSlide({ service, offer, now }: { service: DentalService; offer
 export function HeroSlides({ intro }: { intro: ReactNode }) {
   const firstVisit = useFirstVisitOffer();
   const { data: services = [] } = useServices();
-  const now = useNow(1000);
+  // Coarse clock: only decides which offers are live and their phase. Each countdown ticks on its own (SlideClock).
+  const now = useNow(15_000);
   const reduce = useReducedMotion();
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -199,7 +209,7 @@ export function HeroSlides({ intro }: { intro: ReactNode }) {
           type="button"
           onClick={() => go((current - 1 + count) % count)}
           aria-label="Previous slide"
-          className="flex size-9 items-center justify-center rounded-full border border-slate-200 bg-surface/70 text-ink backdrop-blur transition hover:border-brand-300 dark:border-white/10"
+          className="flex size-9 items-center justify-center rounded-full border border-slate-200 bg-surface/90 text-ink transition hover:border-brand-300 dark:border-white/10"
         >
           <ChevronLeft className="size-4" aria-hidden />
         </button>
@@ -232,7 +242,7 @@ export function HeroSlides({ intro }: { intro: ReactNode }) {
           type="button"
           onClick={() => go((current + 1) % count)}
           aria-label="Next slide"
-          className="flex size-9 items-center justify-center rounded-full border border-slate-200 bg-surface/70 text-ink backdrop-blur transition hover:border-brand-300 dark:border-white/10"
+          className="flex size-9 items-center justify-center rounded-full border border-slate-200 bg-surface/90 text-ink transition hover:border-brand-300 dark:border-white/10"
         >
           <ChevronRight className="size-4" aria-hidden />
         </button>

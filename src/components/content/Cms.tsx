@@ -100,7 +100,7 @@ export function CmsCards({ items, columns = 3 }: { items: Section['items']; colu
         <StaggerItem key={i} className="group h-full overflow-hidden rounded-3xl border border-slate-200 bg-surface shadow-soft transition-shadow hover:shadow-lift dark:hover:shadow-glow">
           {item.imageUrl && (
             <div className="aspect-[4/3] overflow-hidden">
-              <img src={item.imageUrl} alt={item.title ?? ''} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              <img src={item.imageUrl} alt={item.title ?? ''} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
             </div>
           )}
           <div className="p-6">
@@ -129,7 +129,7 @@ export function CustomSection({ section }: { section: Section }) {
         </Reveal>
         {section.imageUrl && (
           <Reveal from="right" className="overflow-hidden rounded-[2rem] ring-1 ring-slate-200/70 dark:ring-white/10">
-            <img src={section.imageUrl} alt={section.title ?? ''} loading="lazy" className="h-full w-full object-cover" />
+            <img src={section.imageUrl} alt={section.title ?? ''} loading="lazy" decoding="async" className="h-full w-full object-cover" />
           </Reveal>
         )}
       </div>

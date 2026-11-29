@@ -45,6 +45,8 @@ export const publicApi = {
   getTestimonials: () => unwrap(apiClient.get<ApiResponse<Testimonial[]>>('/api/public/testimonials')),
   getGallery: () => unwrap(apiClient.get<ApiResponse<GalleryImage[]>>('/api/public/gallery')),
 
+  getPaymentConfig: () =>
+    unwrap(apiClient.get<ApiResponse<{ onlinePaymentEnabled: boolean }>>('/api/public/payments/config')),
   requestAppointment: (payload: AppointmentRequest) =>
     unwrap(apiClient.post<ApiResponse<BookingConfirmation>>('/api/public/appointments', payload)),
 };

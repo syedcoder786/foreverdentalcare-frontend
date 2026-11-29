@@ -1,16 +1,24 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { Specialty } from '../../types';
 import { CmsIcon } from '../content/CmsIcon';
+import { usePrefetchPublic } from '../../hooks/usePublicData';
 
-export function SpecialtyCard({ specialty }: { specialty: Specialty }) {
+/** Memoised card; prefetches the specialty page on hover / focus / touch. */
+export const SpecialtyCard = memo(function SpecialtyCard({ specialty }: { specialty: Specialty }) {
+  const prefetch = usePrefetchPublic();
+  const warm = () => prefetch.specialty(specialty.slug);
   return (
     <Link
       to={`/specialties/${specialty.slug}`}
+      onMouseEnter={warm}
+      onFocus={warm}
+      onTouchStart={warm}
       className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-surface p-7 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift dark:hover:border-brand-400/40 dark:hover:shadow-glow"
     >
       {specialty.imageUrl && (
-        <img src={specialty.imageUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-10 transition-opacity group-hover:opacity-20" />
+        <img src={specialty.imageUrl} alt="" aria-hidden loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-10 transition-opacity group-hover:opacity-20" />
       )}
       <span className="relative inline-flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100 transition group-hover:scale-110 group-hover:bg-brand-700 group-hover:text-white dark:text-brand-300 dark:ring-brand-400/20">
         <CmsIcon name={specialty.icon} className="size-7" />
@@ -26,4 +34,4 @@ export function SpecialtyCard({ specialty }: { specialty: Specialty }) {
       </p>
     </Link>
   );
-}
+});

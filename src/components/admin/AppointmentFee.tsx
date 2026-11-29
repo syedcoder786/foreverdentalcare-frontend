@@ -1,4 +1,4 @@
-import { BadgePercent, Globe, Sparkles, UserCog } from 'lucide-react';
+import { BadgePercent, Building2, CreditCard, Globe, Sparkles, UserCog } from 'lucide-react';
 import type { Appointment } from '../../types';
 import { formatRupees } from '../../utils/format';
 import { feeParts, type FeePart } from '../../utils/offers';
@@ -6,8 +6,35 @@ import { cn } from '../../utils/cn';
 
 type FeeFields = Pick<
   Appointment,
-  'status' | 'consultationFee' | 'firstVisitDiscountPercent' | 'treatmentFee' | 'treatmentDiscountPercent' | 'finalFee' | 'onlineBooking'
+  | 'status' | 'consultationFee' | 'firstVisitDiscountPercent' | 'treatmentFee' | 'treatmentDiscountPercent' | 'finalFee' | 'onlineBooking'
+  | 'paymentMethod' | 'paymentStatus' | 'amountPaid' | 'razorpayPaymentId' | 'paidAt' | 'paymentExpiresAt'
 >;
+
+/** "Paid online ₹250" / "Pay at clinic" / "Awaiting payment" / refund states. */
+export function PaymentTag({ appt }: { appt: FeeFields }) {
+  const base = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1';
+  switch (appt.paymentStatus) {
+    case 'PAID':
+      return (
+        <span className={cn(base, 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/25')}>
+          <CreditCard className="size-3" aria-hidden />Paid {formatRupees(appt.amountPaid ?? 0)}
+        </span>
+      );
+    case 'REFUNDED':
+      return <span className={cn(base, 'bg-slate-100 text-slate-600 ring-slate-200')}>Refunded</span>;
+    case 'REFUND_DUE':
+      return <span className={cn(base, 'bg-red-50 text-red-700 ring-red-200')} title="Refund it from the Razorpay Dashboard">Refund due</span>;
+    default:
+      if (appt.status === 'PAYMENT_PENDING') {
+        return <span className={cn(base, 'bg-amber-50 text-amber-800 ring-amber-200')}><CreditCard className="size-3" aria-hidden />Paying online</span>;
+      }
+      return (
+        <span className={cn(base, 'bg-slate-50 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10')}>
+          <Building2 className="size-3" aria-hidden />At clinic
+        </span>
+      );
+  }
+}
 
 const TAG = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1';
 const TAG_ON = 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/25';
@@ -44,7 +71,7 @@ export function FeeCell({ appt }: { appt: FeeFields }) {
   return (
     <div className="space-y-1 whitespace-nowrap">
       {total == null ? (
-        <p className="text-xs text-slate-400">At consultation</p>
+        <p className="text-xs text-slate-400">Fee at consultation</p>
       ) : discounted ? (
         <p className="text-sm">
           <s className="mr-1.5 text-xs text-slate-400">{formatRupees(plain ?? total)}</s>
@@ -53,7 +80,10 @@ export function FeeCell({ appt }: { appt: FeeFields }) {
       ) : (
         <p className="text-sm text-slate-700">{formatRupees(total)}</p>
       )}
-      <DiscountBadges appt={appt} />
+      <div className="flex flex-wrap gap-1">
+        <PaymentTag appt={appt} />
+        <DiscountBadges appt={appt} />
+      </div>
     </div>
   );
 }
@@ -65,7 +95,7 @@ function PartRows({ label, part, discountLabel, released }: { label: string; par
       <div className="flex justify-between gap-3">
         <dt className="text-slate-500">{label}</dt>
         <dd className={cn('text-ink', active && part.fee != null && 'text-slate-400 line-through')}>
-          {part.fee == null ? 'Discussed at consultation' : formatRupees(part.fee)}
+          {part.fee == null ? 'Fee at consultation' : formatRupees(part.fee)}
         </dd>
       </div>
       {part.percent ? (
@@ -108,6 +138,7 @@ export function FeeSummary({ appt }: { appt: FeeFields }) {
           </div>
         )}
       </dl>
+      <PaymentDetails appt={appt} />
       {highlight && (
         <ul className="mt-2 space-y-0.5 text-xs text-amber-800/80 dark:text-amber-300/80">
           {saved.consultation.percent ? <li>First visit: apply {saved.consultation.percent}% off the consultation fee.</li> : null}
@@ -115,5 +146,32 @@ export function FeeSummary({ appt }: { appt: FeeFields }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** Online payment line in the appointment details: what was paid, and what is left to collect at the clinic. */
+function PaymentDetails({ appt }: { appt: FeeFields }) {
+  const { treatment } = feeParts(appt);
+  const paid = appt.paymentStatus === 'PAID';
+  return (
+    <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-white/[0.03]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium text-ink">Payment</span>
+        <PaymentTag appt={appt} />
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        {paid
+          ? <>Consultation fee paid online{appt.paidAt ? ` on ${new Date(appt.paidAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.
+              {' '}Collect at the clinic: {treatment.final != null ? formatRupees(treatment.final) : 'the treatment fee'}{treatment.percent ? ` (${treatment.percent}% treatment offer applied)` : ''}.</>
+          : appt.paymentStatus === 'REFUNDED'
+            ? 'The payment arrived after the slot was released and was refunded automatically.'
+            : appt.paymentStatus === 'REFUND_DUE'
+              ? 'The payment arrived after the slot was released, but the automatic refund failed. Refund it from the Razorpay Dashboard.'
+              : appt.status === 'PAYMENT_PENDING'
+                ? `The patient is paying online. The slot is released${appt.paymentExpiresAt ? ` at ${new Date(appt.paymentExpiresAt).toLocaleTimeString('en-IN', { timeStyle: 'short' })}` : ''} if they don't finish.`
+                : 'Everything is paid at the clinic.'}
+      </p>
+      {appt.razorpayPaymentId && <p className="mt-1 text-xs break-all text-slate-400">Razorpay payment ID: {appt.razorpayPaymentId}</p>}
+    </div>
   );
 }

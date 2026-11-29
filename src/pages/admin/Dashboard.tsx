@@ -33,7 +33,7 @@ export default function Dashboard() {
       ) : (
         <Stagger immediate stagger={0.06} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <StaggerItem><StatCard label="Today's appointments" value={data.todaysAppointments} icon={<CalendarDays className="size-5" />} tone="violet" hint={formatDate(data.today)} to={`/admin/appointments?date=${data.today}`} /></StaggerItem>
-          <StaggerItem><StatCard label="Pending requests" value={data.pendingAppointments} icon={<Hourglass className="size-5" />} tone="amber" hint="Awaiting confirmation" to="/admin/appointments?status=PENDING" /></StaggerItem>
+          <StaggerItem><StatCard label="Awaiting payment" value={data.pendingAppointments} icon={<Hourglass className="size-5" />} tone="amber" hint="Slots held while patients pay (10 min)" to="/admin/appointments?status=PAYMENT_PENDING" /></StaggerItem>
           <StaggerItem><StatCard label="Confirmed" value={data.confirmedAppointments} icon={<CalendarCheck2 className="size-5" />} tone="sky" to="/admin/appointments?status=CONFIRMED" /></StaggerItem>
           <StaggerItem><StatCard label="Completed" value={data.completedAppointments} icon={<CircleCheckBig className="size-5" />} tone="emerald" to="/admin/appointments?status=COMPLETED" /></StaggerItem>
           <StaggerItem><StatCard label="Cancelled" value={data.cancelledAppointments} icon={<XCircle className="size-5" />} tone="slate" to="/admin/appointments?status=CANCELLED" /></StaggerItem>
@@ -50,8 +50,8 @@ export default function Dashboard() {
             <h2 className="font-semibold text-ink">Today&apos;s schedule</h2>
             {data && <p className="text-sm text-slate-500">{formatDate(data.today, { weekday: 'long', year: undefined })}</p>}
           </div>
-          <LinkButton to="/admin/appointments?status=PENDING" variant="outline" size="sm">
-            Review pending requests
+          <LinkButton to="/admin/appointments" variant="outline" size="sm">
+            All appointments
             <ArrowRight className="size-4" aria-hidden />
           </LinkButton>
         </div>
@@ -106,7 +106,7 @@ export default function Dashboard() {
             <div className="relative overflow-x-auto p-2 sm:p-3">
               <table className="w-full text-sm">
                 <thead className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                  <tr>{['Doctor', 'Today', 'Pending', 'Confirmed', 'Completed', 'Cancelled', 'Total'].map((h) => <th key={h} className="px-3 py-2 text-left whitespace-nowrap">{h}</th>)}</tr>
+                  <tr>{['Doctor', 'Today', 'Awaiting payment', 'Confirmed', 'Completed', 'Cancelled', 'Total'].map((h) => <th key={h} className="px-3 py-2 text-left whitespace-nowrap">{h}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.byDoctor.map((d) => (

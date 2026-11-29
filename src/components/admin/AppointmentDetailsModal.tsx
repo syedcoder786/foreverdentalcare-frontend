@@ -20,8 +20,8 @@ import { toast } from '../ui/Toast';
 const ACTIONS: Record<AppointmentStatus, { label: string; variant: 'primary' | 'danger' | 'secondary'; icon: ReactNode }> = {
   CONFIRMED: { label: 'Confirm appointment', variant: 'primary', icon: <CheckCircle2 className="size-4" aria-hidden /> },
   COMPLETED: { label: 'Mark as completed', variant: 'secondary', icon: <CircleCheckBig className="size-4" aria-hidden /> },
-  CANCELLED: { label: 'Cancel / reject', variant: 'danger', icon: <XCircle className="size-4" aria-hidden /> },
-  PENDING: { label: 'Mark pending', variant: 'secondary', icon: null },
+  CANCELLED: { label: 'Cancel appointment', variant: 'danger', icon: <XCircle className="size-4" aria-hidden /> },
+  PAYMENT_PENDING: { label: 'Awaiting payment', variant: 'secondary', icon: null },
 };
 
 interface Props {

@@ -43,8 +43,8 @@ describe('Input', () => {
 
 describe('StatusBadge', () => {
   it('shows a human label', () => {
-    render(<StatusBadge status="PENDING" />);
-    expect(screen.getByText('Pending')).toBeInTheDocument();
+    render(<StatusBadge status="PAYMENT_PENDING" />);
+    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
   });
 });
 
@@ -80,7 +80,7 @@ describe('ServiceCard', () => {
     );
     expect(screen.getByRole('heading', { name: 'Teeth Cleaning' })).toBeInTheDocument();
     expect(screen.getByText('Removal of plaque')).toBeInTheDocument();
-    expect(screen.getByText('Discussed at consultation')).toBeInTheDocument();
+    expect(screen.getByText('Fee at consultation')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /book teeth cleaning/i })).toHaveAttribute('href', '/book?specialty=dentistry&service=teeth-cleaning&doctor=dr-a');
   });
 });
@@ -95,6 +95,6 @@ describe('format helpers', () => {
   });
 
   it('formats missing fee', () => {
-    expect(formatFee(undefined)).toBe('Discussed at consultation');
+    expect(formatFee(undefined)).toBe('Fee at consultation');
   });
 });

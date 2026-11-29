@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { publicApi } from '../services/publicApi';
 import { fallbackClinic } from '../config/fallbacks';
-import type { AppointmentRequest, PageKey, Section } from '../types';
+import type { AppointmentRequest, Doctor, PageKey, Section } from '../types';
 
 const FIVE_MIN = 5 * 60 * 1000;
 
@@ -37,8 +38,11 @@ export const useClinic = useSite;
 /** All active sections of a page, plus a lookup by section key and the page's SEO settings. */
 export function usePage(pageKey: PageKey) {
   const query = useQuery({ queryKey: publicKeys.page(pageKey), queryFn: () => publicApi.getPage(pageKey), staleTime: FIVE_MIN });
-  const sections = query.data?.sections ?? [];
-  const byKey = (key: string): Section | undefined => sections.find((s) => s.sectionKey === key);
+  const sections = useMemo(() => query.data?.sections ?? [], [query.data]);
+  const byKey = useMemo(() => {
+    const map = new Map(sections.map((s) => [s.sectionKey, s]));
+    return (key: string): Section | undefined => map.get(key);
+  }, [sections]);
   return { ...query, sections, section: byKey, seo: query.data?.seo };
 }
 
@@ -51,6 +55,7 @@ export function useSpecialty(slug: string | undefined) {
     queryKey: publicKeys.specialty(slug ?? ''),
     queryFn: () => publicApi.getSpecialty(slug as string),
     enabled: Boolean(slug),
+    staleTime: FIVE_MIN,
   });
 }
 
@@ -59,7 +64,12 @@ export function useServices(filters?: { specialtyId?: number; doctorId?: number 
 }
 
 export function useService(slug: string | undefined) {
-  return useQuery({ queryKey: publicKeys.service(slug ?? ''), queryFn: () => publicApi.getService(slug as string), enabled: Boolean(slug) });
+  return useQuery({
+    queryKey: publicKeys.service(slug ?? ''),
+    queryFn: () => publicApi.getService(slug as string),
+    enabled: Boolean(slug),
+    staleTime: FIVE_MIN,
+  });
 }
 
 export function useDoctors(specialtyId?: number) {
@@ -67,7 +77,15 @@ export function useDoctors(specialtyId?: number) {
 }
 
 export function useDoctor(slug: string | undefined) {
-  return useQuery({ queryKey: publicKeys.doctor(slug ?? ''), queryFn: () => publicApi.getDoctorBySlug(slug as string), enabled: Boolean(slug) });
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: publicKeys.doctor(slug ?? ''),
+    queryFn: () => publicApi.getDoctorBySlug(slug as string),
+    enabled: Boolean(slug),
+    staleTime: FIVE_MIN,
+    // The list and the profile share the Doctor shape: show the cached list entry instantly while the profile loads.
+    placeholderData: () => queryClient.getQueryData<Doctor[]>(publicKeys.doctors())?.find((d) => d.slug === slug),
+  });
 }
 
 export function useDoctorServices(doctorId: number | undefined, specialtyId?: number) {
@@ -75,6 +93,7 @@ export function useDoctorServices(doctorId: number | undefined, specialtyId?: nu
     queryKey: publicKeys.doctorServices(doctorId ?? 0, specialtyId),
     queryFn: () => publicApi.getDoctorServices(doctorId as number, specialtyId),
     enabled: Boolean(doctorId),
+    staleTime: FIVE_MIN,
   });
 }
 
@@ -104,4 +123,23 @@ export function useBookAppointment() {
       queryClient.invalidateQueries({ queryKey: ['public', 'availability'] });
     },
   });
+}
+
+/**
+ * Warm the cache for a detail page before the visitor clicks (call on hover / focus / touch). Already-fresh data is
+ * not refetched, so calling it repeatedly is cheap.
+ */
+export function usePrefetchPublic() {
+  const queryClient = useQueryClient();
+  return useMemo(
+    () => ({
+      doctor: (slug: string) =>
+        void queryClient.prefetchQuery({ queryKey: publicKeys.doctor(slug), queryFn: () => publicApi.getDoctorBySlug(slug), staleTime: FIVE_MIN }),
+      service: (slug: string) =>
+        void queryClient.prefetchQuery({ queryKey: publicKeys.service(slug), queryFn: () => publicApi.getService(slug), staleTime: FIVE_MIN }),
+      specialty: (slug: string) =>
+        void queryClient.prefetchQuery({ queryKey: publicKeys.specialty(slug), queryFn: () => publicApi.getSpecialty(slug), staleTime: FIVE_MIN }),
+    }),
+    [queryClient],
+  );
 }

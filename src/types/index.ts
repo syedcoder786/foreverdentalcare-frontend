@@ -17,7 +17,10 @@ export interface PageResponse<T> {
   last: boolean;
 }
 
-export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+export type AppointmentStatus = 'PAYMENT_PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+/** ONLINE: consultation fee paid on the website (offers apply). AT_CLINIC: everything paid at the visit. */
+export type PaymentMethod = 'ONLINE' | 'AT_CLINIC';
+export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUNDED' | 'REFUND_DUE';
 export type Gender = 'FEMALE' | 'MALE' | 'UNSPECIFIED';
 export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 export type PageKey = 'HOME' | 'ABOUT' | 'DOCTORS' | 'SPECIALTIES' | 'SERVICES' | 'CONTACT' | 'BOOK';
@@ -375,6 +378,36 @@ export interface BookingConfirmation {
   treatmentDiscountPercent?: number | null;
   /** Total after both discounts. */
   finalFee?: number | null;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+  /** Amount paid online (consultation fee after the first-visit discount). */
+  amountPaid?: number | null;
+  razorpayPaymentId?: string | null;
+  /** Set while the booking is PAYMENT_PENDING: open Razorpay Checkout with it. */
+  checkout?: PaymentCheckout | null;
+}
+
+/** What the browser needs to open Razorpay Checkout for a held booking. */
+export interface PaymentCheckout {
+  appointmentId: number;
+  keyId: string;
+  orderId: string;
+  /** Paise. */
+  amount: number;
+  currency: string;
+  /** The held slot is released at this time if payment isn't completed. */
+  expiresAt: string;
+  clinicName: string;
+  description: string;
+  prefillName?: string;
+  prefillPhone?: string;
+  prefillEmail?: string;
+}
+
+export interface RazorpaySuccess {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
 }
 
 export interface Appointment {
@@ -402,6 +435,14 @@ export interface Appointment {
   /** Total after both discounts. */
   finalFee?: number | null;
   onlineBooking?: boolean;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+  /** Amount paid online (consultation fee after the first-visit discount). */
+  amountPaid?: number | null;
+  razorpayPaymentId?: string | null;
+  paidAt?: string | null;
+  /** While PAYMENT_PENDING: when the held slot is released. */
+  paymentExpiresAt?: string | null;
 }
 
 export interface DoctorStats {
@@ -547,7 +588,6 @@ export interface AdminAppointmentPayload {
   phone: string;
   email?: string;
   message?: string;
-  initialStatus: 'PENDING' | 'CONFIRMED';
 }
 
 // ---------- Patient sign-in (WhatsApp code) ----------
@@ -602,6 +642,12 @@ export interface PatientAppointment {
   treatmentDiscountPercent?: number | null;
   /** Total after both discounts. */
   finalFee?: number | null;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+  /** Amount paid online (consultation fee after the first-visit discount). */
+  amountPaid?: number | null;
+  /** While PAYMENT_PENDING: when the held slot is released. */
+  paymentExpiresAt?: string | null;
 }
 
 export interface PatientBookingRequest {
@@ -611,6 +657,30 @@ export interface PatientBookingRequest {
   appointmentTime: string;
   message?: string;
   consent: boolean;
+  paymentMethod?: PaymentMethod;
+}
+
+// ---------- Admin: online payments (Razorpay) ----------
+
+export interface PaymentSettings {
+  enabled: boolean;
+  razorpayKeyId?: string | null;
+  keySecretSet: boolean;
+  keySecretLast4?: string | null;
+  webhookSecretSet: boolean;
+  /** Switched on and has keys: patients can pay online. */
+  ready: boolean;
+  testMode: boolean;
+  updatedAt: string;
+}
+
+export interface PaymentSettingsPayload {
+  enabled: boolean;
+  razorpayKeyId: string;
+  /** Empty = keep the saved one. */
+  razorpayKeySecret: string;
+  /** Empty = keep the saved one. */
+  razorpayWebhookSecret: string;
 }
 
 // ---------- Admin: WhatsApp Cloud API settings ----------
@@ -642,7 +712,6 @@ export interface WhatsAppSettingsPayload {
 // ---------- Admin: WhatsApp message templates & campaigns ----------
 
 export type TemplatePurpose =
-  | 'APPOINTMENT_RECEIVED'
   | 'APPOINTMENT_CONFIRMED'
   | 'APPOINTMENT_CANCELLED'
   | 'APPOINTMENT_RESCHEDULED'

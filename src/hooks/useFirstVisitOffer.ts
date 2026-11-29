@@ -5,7 +5,7 @@ import { usePatientAuth } from '../context/PatientAuthContext';
 export interface FirstVisitOffer {
   /** Percent off the consultation fee (each treatment / doctor has its own fee). */
   percent: number;
-  /** The signed-in patient already has a pending online booking carrying the discount; a new booking won't get it. */
+  /** The signed-in patient already has a booking awaiting payment that carries the discount; a new booking won't get it. */
   pendingFirst: boolean;
 }
 
@@ -33,7 +33,7 @@ export function useFirstVisitOffer(): FirstVisitOffer | null {
     const list = appointments.data;
     if (!list) return null; // still loading: avoid flashing an offer the patient may not have
     if (list.some((a) => a.status === 'CONFIRMED' || a.status === 'COMPLETED')) return null;
-    pendingFirst = list.some((a) => a.status === 'PENDING' && a.firstVisitDiscountPercent != null);
+    pendingFirst = list.some((a) => a.status === 'PAYMENT_PENDING' && a.firstVisitDiscountPercent != null);
   }
 
   return { percent, pendingFirst };

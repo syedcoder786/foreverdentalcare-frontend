@@ -190,12 +190,24 @@ function AppointmentFees({ appointment: a }: { appointment: PatientAppointment }
   const cancelled = a.status === 'CANCELLED';
   const { total, discounted } = feeParts(a, { ignoreDiscounts: cancelled });
   const plain = feeParts(a, { ignoreDiscounts: true }).total;
-  if (total == null) return null;
+  if (total == null && !(a.treatmentDiscountPercent && !cancelled) && a.paymentStatus === 'UNPAID') return null;
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted">Estimated fee</span>
-      {discounted && plain != null && <s className="text-muted">{formatRupees(plain)}</s>}
-      <strong className="text-ink">{total === 0 ? 'Free' : formatRupees(total)}</strong>
+      {a.paymentStatus === 'PAID' && !cancelled && (
+        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/25">
+          Paid online {formatRupees(a.amountPaid ?? 0)}
+        </span>
+      )}
+      {a.paymentStatus === 'REFUNDED' && (
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">Payment refunded</span>
+      )}
+      {total != null && (
+        <>
+          <span className="text-muted">Estimated fee</span>
+          {discounted && plain != null && <s className="text-muted">{formatRupees(plain)}</s>}
+          <strong className="text-ink">{total === 0 ? 'Free' : formatRupees(total)}</strong>
+        </>
+      )}
       {!cancelled && a.firstVisitDiscountPercent ? (
         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
           {a.firstVisitDiscountPercent}% first-visit online discount

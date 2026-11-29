@@ -1,10 +1,12 @@
 import { TreatmentFee, TreatmentOfferTag } from '../offer/TreatmentOffers';
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Clock, UserRound } from 'lucide-react';
 import type { DentalService } from '../../types';
 import { ServiceIcon } from './ServiceIcon';
 import { ServiceCover } from '../ui/Illustrations';
 import { cn } from '../../utils/cn';
+import { usePrefetchPublic } from '../../hooks/usePublicData';
 
 interface ServiceCardProps {
   service: DentalService;
@@ -13,12 +15,18 @@ interface ServiceCardProps {
   hideSpecialty?: boolean;
 }
 
-export function ServiceCard({ service, variant = 'compact', hideSpecialty }: ServiceCardProps) {
+/** Memoised: grids of cards don't re-render when the parent page does. Prefetches the detail page on hover / focus / touch. */
+export const ServiceCard = memo(function ServiceCard({ service, variant = 'compact', hideSpecialty }: ServiceCardProps) {
+  const prefetch = usePrefetchPublic();
+  const warm = () => prefetch.service(service.slug);
   const detailed = variant === 'detailed';
   const doctorQuery = service.doctors.length === 1 ? `&doctor=${service.doctors[0].slug}` : '';
   return (
     <article
       id={`service-${service.id}`}
+      onMouseEnter={warm}
+      onFocus={warm}
+      onTouchStart={warm}
       className={cn(
         'group relative flex h-full scroll-mt-28 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-surface shadow-soft',
         'transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift',
@@ -27,7 +35,7 @@ export function ServiceCard({ service, variant = 'compact', hideSpecialty }: Ser
     >
       <Link to={`/services/${service.slug}`} tabIndex={-1} aria-hidden className="block aspect-[16/7] overflow-hidden">
         {service.imageUrl ? (
-          <img src={service.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+          <img src={service.imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
         ) : (
           <ServiceCover icon={service.icon} specialtySlug={service.specialty.slug} className="h-full w-full" />
         )}
@@ -86,7 +94,7 @@ export function ServiceCard({ service, variant = 'compact', hideSpecialty }: Ser
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-6">
           <div className="text-sm">
-            <span className="block text-xs text-slate-400">Treatment fee</span>
+            {service.consultationFee != null && <span className="block text-xs text-slate-400">Treatment fee</span>}
             <TreatmentFee service={service} />
             <TreatmentOfferTag offer={service.offer} className="mt-1 flex w-fit" />
           </div>
@@ -102,4 +110,4 @@ export function ServiceCard({ service, variant = 'compact', hideSpecialty }: Ser
       </div>
     </article>
   );
-}
+});

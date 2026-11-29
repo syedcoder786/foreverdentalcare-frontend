@@ -24,7 +24,6 @@ export function NewAppointmentModal({ open, onClose, onCreated }: { open: boolea
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
-  const [status, setStatus] = useState<'PENDING' | 'CONFIRMED'>('CONFIRMED');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -41,7 +40,7 @@ export function NewAppointmentModal({ open, onClose, onCreated }: { open: boolea
     try {
       await create.mutateAsync({
         doctorId: Number(doctorId), serviceId: Number(serviceId), appointmentDate: date, appointmentTime: time,
-        fullName, phone, email: email || undefined, message: message || undefined, initialStatus: status,
+        fullName, phone, email: email || undefined, message: message || undefined,
       });
       onCreated('Appointment created');
       setTime(''); setFullName(''); setPhone(''); setEmail(''); setMessage('');
@@ -51,7 +50,7 @@ export function NewAppointmentModal({ open, onClose, onCreated }: { open: boolea
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="New appointment" description="Book on behalf of a patient. Only the doctor's free slots are offered." size="lg"
+    <Modal open={open} onClose={onClose} title="New appointment" description="Book on behalf of a patient. It is confirmed straight away and paid at the clinic." size="lg"
       footer={<>
         <Button variant="ghost" onClick={onClose}>Cancel</Button>
         <Button loading={create.isPending} disabled={!doctorId || !serviceId || !date || !time || !fullName || !phone} onClick={submit}>Create appointment</Button>
@@ -67,10 +66,6 @@ export function NewAppointmentModal({ open, onClose, onCreated }: { open: boolea
             {doctor?.services.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name} ({s.estimatedDuration} min)</option>)}
           </Select>
           <Input label="Date" type="date" required min={today} value={date} onChange={(e) => { setDate(e.target.value); setTime(''); }} error={errors.appointmentDate} />
-          <Select label="Initial status" value={status} onChange={(e) => setStatus(e.target.value as 'PENDING' | 'CONFIRMED')}>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="PENDING">Pending</option>
-          </Select>
         </div>
         <SlotPicker doctorId={doctor?.id} serviceId={serviceId ? Number(serviceId) : undefined} date={date && date >= today ? date : undefined} value={time} onChange={setTime} error={errors.appointmentTime} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

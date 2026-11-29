@@ -5,6 +5,7 @@ import type {
   CloudinaryPayload,
   DatabaseConnectionPayload,
   WhatsAppSettingsPayload,
+  PaymentSettingsPayload,
   WhatsAppTemplatePayload,
   AppointmentFilters,
   AppointmentStatus,
@@ -41,6 +42,7 @@ export const adminKeys = {
   audit: (page: number) => ['admin', 'audit', page] as const,
   settings: ['admin', 'settings'] as const,
   whatsapp: ['admin', 'settings', 'whatsapp'] as const,
+  payments: ['admin', 'settings', 'payments'] as const,
   database: ['admin', 'database'] as const,
   storage: ['admin', 'storage'] as const,
   whatsappTemplates: ['admin', 'whatsapp', 'templates'] as const,
@@ -318,6 +320,25 @@ export function useDeleteGalleryImage() {
 
 export function useUploadImage() {
   return useMutation({ mutationFn: (file: File) => adminApi.uploadImage(file) });
+}
+
+export function usePaymentSettings() {
+  return useQuery({ queryKey: adminKeys.payments, queryFn: adminApi.getPaymentSettings });
+}
+
+export function useSavePaymentSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: PaymentSettingsPayload) => adminApi.updatePaymentSettings(payload),
+    onSuccess: (data) => {
+      queryClient.setQueryData(adminKeys.payments, data);
+      queryClient.invalidateQueries({ queryKey: ['public', 'payments', 'config'] });
+    },
+  });
+}
+
+export function useTestPaymentSettings() {
+  return useMutation({ mutationFn: () => adminApi.testPaymentSettings() });
 }
 
 export function useWhatsAppSettings() {

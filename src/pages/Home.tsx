@@ -28,24 +28,18 @@ import { cn } from '../utils/cn';
 
 const heroContainer: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.09, delayChildren: 0.1 } } };
 const heroItem: Variants = { hidden: { opacity: 0, y: 22 }, show: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE_OUT } } };
+// Opacity + transform only: animating `filter: blur()` on large headline text repaints every frame.
 const word: Variants = {
-  hidden: { opacity: 0, y: '0.45em', filter: 'blur(6px)' },
-  show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.6, ease: EASE_OUT } },
+  hidden: { opacity: 0, y: '0.45em' },
+  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE_OUT } },
 };
 
 function Aurora() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <motion.div
-        className="absolute -top-40 right-[-10%] size-[38rem] rounded-full bg-brand-100/80 blur-3xl dark:bg-brand-500/20"
-        animate={{ x: [0, -40, 0], y: [0, 30, 0], scale: [1, 1.08, 1] }}
-        transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.div
-        className="absolute bottom-[-12rem] left-[-12%] size-[30rem] rounded-full bg-sky-soft-100/80 blur-3xl dark:bg-sky-soft-500/15"
-        animate={{ x: [0, 50, 0], y: [0, -24, 0], scale: [1, 1.1, 1] }}
-        transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-      />
+      {/* CSS keyframes (compositor thread) rather than JS-driven loops: no main-thread work per frame. */}
+      <div className="absolute -top-40 right-[-10%] size-[38rem] animate-aurora-a rounded-full bg-brand-100/80 blur-3xl will-change-transform motion-reduce:animate-none dark:bg-brand-500/20" />
+      <div className="absolute bottom-[-12rem] left-[-12%] size-[30rem] animate-aurora-b rounded-full bg-sky-soft-100/80 blur-3xl will-change-transform motion-reduce:animate-none dark:bg-sky-soft-500/15" />
       <div className="absolute inset-0 opacity-0 [background-image:radial-gradient(rgb(255_255_255/0.06)_1px,transparent_1px)] [background-size:22px_22px] dark:opacity-100" />
     </div>
   );
@@ -85,7 +79,7 @@ function DirectionsCard({ href, area }: { href: string; area: string }) {
       rel="noopener noreferrer"
       className="group relative rounded-2xl bg-gradient-to-r from-brand-400/80 via-sky-soft-500/60 to-brand-400/80 p-px shadow-lg shadow-brand-700/15 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand-500/30"
     >
-      <span className="flex items-center gap-3.5 rounded-[15px] bg-surface/95 py-2 pr-2.5 pl-2 backdrop-blur-md">
+      <span className="flex items-center gap-3.5 rounded-[15px] bg-surface py-2 pr-2.5 pl-2">
         <span className="relative flex size-11 shrink-0 items-center justify-center">
           <span aria-hidden className="absolute inset-0 animate-ping rounded-xl bg-brand-400/30 [animation-duration:2.4s]" />
           <span className="relative flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-md shadow-brand-700/30">
@@ -125,7 +119,7 @@ function Hero({ section }: { section: Section }) {
             intro={
               <>
               {section.subtitle && (
-                <motion.p variants={heroItem} className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-surface/80 px-3.5 py-1.5 text-xs font-semibold text-brand-800 shadow-sm backdrop-blur dark:border-brand-400/20">
+                <motion.p variants={heroItem} className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-surface/90 px-3.5 py-1.5 text-xs font-semibold text-brand-800 shadow-sm dark:border-brand-400/20">
                   <span className="relative flex size-2">
                     {status.open && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
                     <span className={cn('relative inline-flex size-2 rounded-full', status.open ? 'bg-emerald-500' : 'bg-slate-300')} />
@@ -187,7 +181,7 @@ function Hero({ section }: { section: Section }) {
               {section.items.map((item, i) => (
                 <li
                   key={i}
-                  className="flex items-center gap-2 whitespace-nowrap rounded-full border border-slate-200/80 bg-surface/60 py-1.5 pr-3.5 pl-1.5 backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.03]"
+                  className="flex items-center gap-2 whitespace-nowrap rounded-full border border-slate-200/80 bg-surface/80 py-1.5 pr-3.5 pl-1.5 dark:border-white/10 dark:bg-white/[0.03]"
                 >
                   <span className="flex size-5 items-center justify-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-400/15 dark:text-brand-300">
                     <Check className="size-3" aria-hidden />
@@ -207,11 +201,10 @@ function Hero({ section }: { section: Section }) {
         >
           <div aria-hidden className="absolute -inset-3 rounded-[2.9rem] bg-gradient-to-br from-brand-200/60 via-transparent to-sky-soft-200/60 blur-xl dark:from-brand-400/30 dark:to-sky-soft-500/25" />
           <motion.div style={{ y: imageY }} className="relative aspect-[4/5] overflow-hidden rounded-[2.5rem] shadow-lift ring-1 ring-slate-200/60 sm:aspect-square lg:aspect-[4/5] dark:ring-white/10">
-            <ImagePlaceholder src={section.imageUrl} alt={`Healthy, confident smiles at ${clinic.clinicName}`} />
+            <ImagePlaceholder src={section.imageUrl} alt={`Healthy, confident smiles at ${clinic.clinicName}`} priority />
           </motion.div>
           <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.75, duration: 0.6, ease: EASE_OUT }} className="absolute -bottom-5 -left-3 sm:-left-8">
-            <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-              className="flex items-center gap-3 rounded-2xl bg-surface/90 p-3.5 pr-5 shadow-lift ring-1 ring-slate-100 backdrop-blur-md dark:ring-white/10">
+            <div className="flex animate-float items-center gap-3 rounded-2xl bg-surface/95 p-3.5 pr-5 shadow-lift ring-1 ring-slate-100 motion-reduce:animate-none dark:ring-white/10">
               <span className={cn('flex size-10 items-center justify-center rounded-xl', status.state === 'open' ? 'bg-emerald-50 text-emerald-600' : status.state === 'break' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500')}>
                 <Clock className="size-5" aria-hidden />
               </span>
@@ -219,13 +212,12 @@ function Hero({ section }: { section: Section }) {
                 <p className="font-semibold text-ink">{status.title}</p>
                 {status.detail && <p className="text-xs text-muted">{status.detail}</p>}
               </div>
-            </motion.div>
+            </div>
           </motion.div>
           <HeroOfferCard />
           {featured.length > 0 && (
             <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95, duration: 0.6, ease: EASE_OUT }} className="absolute -top-4 -right-2 hidden sm:block">
-              <motion.div animate={{ y: [0, 7, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
-                className="flex items-center gap-3 rounded-2xl bg-surface/90 p-3 pr-4 shadow-lift ring-1 ring-slate-100 backdrop-blur-md dark:ring-white/10">
+              <div className="flex animate-float-slow items-center gap-3 rounded-2xl bg-surface/95 p-3 pr-4 shadow-lift ring-1 ring-slate-100 motion-reduce:animate-none dark:ring-white/10">
                 <div className="flex -space-x-3">
                   {featured.slice(0, 3).map((d) => (
                     <DoctorAvatar key={d.id} doctor={d} className="size-10 rounded-full ring-2 ring-surface" />
@@ -235,7 +227,7 @@ function Hero({ section }: { section: Section }) {
                   <p className="font-semibold text-ink">{featured.length === 1 ? featured[0].fullName : `${featured.length} practitioners`}</p>
                   <p className="text-muted">{featured.length === 1 ? featured[0].professionalTitle : featured.map((d) => d.specialties[0]?.name).filter(Boolean).join(' & ')}</p>
                 </div>
-              </motion.div>
+              </div>
             </motion.div>
           )}
         </motion.div>
@@ -382,7 +374,7 @@ function GalleryPreview({ section }: { section: Section }) {
       <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {data.slice(0, 6).map((g) => (
           <StaggerItem key={g.id} className="group relative aspect-[4/3] overflow-hidden rounded-2xl">
-            <img src={g.imageUrl} alt={g.caption ?? 'Clinic photo'} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            <img src={g.imageUrl} alt={g.caption ?? 'Clinic photo'} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
             {g.caption && <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-3 text-sm text-white">{g.caption}</p>}
           </StaggerItem>
         ))}

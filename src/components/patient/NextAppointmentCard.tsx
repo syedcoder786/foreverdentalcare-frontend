@@ -1,16 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import {
-  AnimatePresence,
-  MotionConfig,
-  motion,
-  useAnimationFrame,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-  type MotionValue,
-  type Variants,
-} from 'motion/react';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion, type Variants } from 'motion/react';
 import { ArrowRight, BellRing, Check, ChevronLeft, ChevronRight, Clock, Hourglass, MapPin, Navigation, Phone, Stethoscope } from 'lucide-react';
 import { WhatsAppIcon } from '../layout/WhatsAppButton';
 import type { PatientAppointment } from '../../types';
@@ -24,6 +14,9 @@ import { directionsHref } from '../../utils/maps';
 import { appointmentEnd, appointmentStart as startOf, isUpcoming } from '../../utils/appointments';
 import { useNow } from '../../hooks/useNow';
 import { cn } from '../../utils/cn';
+import { useBookingPayment } from '../../hooks/useBookingPayment';
+import { getErrorMessage } from '../../utils/errors';
+import { toast } from '../ui/Toast';
 
 const datePart = (date: string, opts: Intl.DateTimeFormatOptions) =>
   formatDate(date, { weekday: undefined, day: undefined, month: undefined, year: undefined, ...opts });
@@ -40,9 +33,9 @@ const item: Variants = {
 const SLIDE_MS = 7000;
 
 const slideVariants: Variants = {
-  hidden: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 90 : -90, filter: 'blur(4px)' }),
-  show: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: 0.55, ease: EASE_OUT, staggerChildren: 0.07, delayChildren: 0.05 } },
-  exit: (dir: number) => ({ opacity: 0, x: dir >= 0 ? -90 : 90, filter: 'blur(4px)', transition: { duration: 0.3, ease: 'easeIn' } }),
+  hidden: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 90 : -90 }),
+  show: { opacity: 1, x: 0, transition: { duration: 0.55, ease: EASE_OUT, staggerChildren: 0.07, delayChildren: 0.05 } },
+  exit: (dir: number) => ({ opacity: 0, x: dir >= 0 ? -90 : 90, transition: { duration: 0.3, ease: 'easeIn' } }),
 };
 
 /**
@@ -53,19 +46,18 @@ export function NextAppointmentCard() {
   const { status, patient } = usePatientAuth();
   const appointments = usePatientAppointments();
   const reduce = useReducedMotion();
-  const now = useNow();
+  // Minutes are the smallest unit shown, so a 30s tick keeps it accurate without re-rendering every second.
+  const now = useNow(30_000);
   const upcoming = (appointments.data ?? [])
     .filter((a) => isUpcoming(a, now))
     .sort((a, b) => startOf(a) - startOf(b));
   const count = upcoming.length;
   const [[index, dir], setSlide] = useState<[number, number]>([0, 1]);
   const [paused, setPaused] = useState(false);
-  const progress = useMotionValue(0);
   const current = upcoming[Math.min(index, Math.max(0, count - 1))];
 
   const go = (to: number, direction: number) => {
     if (count < 2) return;
-    progress.set(0);
     setSlide([(to + count) % count, direction]);
   };
 
@@ -73,14 +65,6 @@ export function NextAppointmentCard() {
   useEffect(() => {
     if (index >= count && count > 0) setSlide([0, 1]);
   }, [index, count]);
-
-  // Story-style timer: fills the active bar, then moves to the next slide. Paused on hover/focus.
-  useAnimationFrame((_, delta) => {
-    if (count < 2 || paused || reduce) return;
-    const next = progress.get() + delta / SLIDE_MS;
-    if (next >= 1) go(index + 1, 1);
-    else progress.set(next);
-  });
 
   if (status !== 'authenticated' || !current) return null;
   const firstName = patient?.fullName.split(' ')[0];
@@ -104,32 +88,16 @@ export function NextAppointmentCard() {
       }}
     >
       <motion.div variants={container} initial="hidden" animate="show" className="relative rounded-[2rem] p-[1.5px]">
-        {/* Rotating light around the border */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem]" aria-hidden>
-          <div className="absolute inset-0 bg-brand-400/25" />
-          <motion.div
-            className="absolute top-1/2 left-1/2 aspect-square w-[160%] -translate-x-1/2 -translate-y-1/2"
-            style={{ background: 'conic-gradient(from 0deg, transparent 0%, var(--color-brand-400) 10%, #a7f3d0 14%, transparent 28%, transparent 50%, var(--color-brand-500) 62%, transparent 78%)' }}
-            animate={reduce ? undefined : { rotate: 360 }}
-            transition={{ duration: 6, ease: 'linear', repeat: Infinity }}
-          />
-        </div>
-        {/* Outer glow pulse */}
-        <motion.div
-          className="pointer-events-none absolute -inset-2 -z-10 rounded-[2.4rem] bg-brand-400/25 blur-2xl"
-          animate={reduce ? undefined : { opacity: [0.35, 0.9, 0.35] }}
-          transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+        {/* Static gradient border and soft glow: painted once, no looping animations on this card. */}
+        <div
+          className="pointer-events-none absolute inset-0 rounded-[2rem] bg-linear-to-br from-brand-400/70 via-brand-400/20 to-emerald-300/50"
           aria-hidden
         />
+        <div className="pointer-events-none absolute -inset-2 -z-10 rounded-[2.4rem] bg-brand-400/15 blur-2xl" aria-hidden />
 
-        <div className="relative overflow-hidden rounded-[calc(2rem-1.5px)] bg-surface/95 shadow-lift backdrop-blur-xl">
-          <motion.div
-            className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-brand-400/20 blur-3xl"
-            animate={reduce ? undefined : { scale: [1, 1.2, 1], x: [0, -20, 0] }}
-            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-            aria-hidden
-          />
-          <div className="pointer-events-none absolute -bottom-24 left-1/3 size-60 rounded-full bg-sky-400/10 blur-3xl" aria-hidden />
+        <div className="relative overflow-hidden rounded-[calc(2rem-1.5px)] bg-surface shadow-lift">
+          {/* Radial gradient instead of a blur filter: same soft light, far cheaper to paint. */}
+          <div className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[radial-gradient(closest-side,rgb(43_186_169/0.18),transparent)]" aria-hidden />
 
           {/* Story bars: one per appointment, the active one fills up */}
           {count > 1 && (
@@ -143,7 +111,9 @@ export function NextAppointmentCard() {
                   className="group relative h-1.5 flex-1 cursor-pointer overflow-hidden rounded-full bg-slate-200/80 transition-[height] hover:h-2"
                 >
                   {i < position && <span className="absolute inset-0 rounded-full bg-brand-500" />}
-                  {i === position && <ActiveBar progress={progress} full={Boolean(reduce)} />}
+                  {i === position && (
+                    <ActiveBar key={current.id} paused={paused} full={Boolean(reduce)} onDone={() => go(position + 1, 1)} />
+                  )}
                 </button>
               ))}
             </div>
@@ -239,41 +209,41 @@ export function NextAppointmentCard() {
   );
 }
 
-/** The filling story bar of the slide being shown. */
-function ActiveBar({ progress, full }: { progress: MotionValue<number>; full: boolean }) {
-  const width = useTransform(progress, (v) => `${v * 100}%`);
+/**
+ * The filling story bar of the slide being shown. A CSS animation (compositor thread, pausable via play-state) does the
+ * fill; when it ends the slider advances. No per-frame JavaScript.
+ */
+function ActiveBar({ paused, full, onDone }: { paused: boolean; full: boolean; onDone: () => void }) {
   return (
-    <motion.span
-      className="absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-brand-400 to-emerald-400 shadow-[0_0_10px] shadow-brand-400/70"
-      style={{ width: full ? '100%' : width }}
+    <span
+      className="absolute inset-0 origin-left rounded-full bg-linear-to-r from-brand-400 to-emerald-400"
+      style={full ? undefined : { animation: `story-fill ${SLIDE_MS}ms linear forwards`, animationPlayState: paused ? 'paused' : 'running' }}
+      onAnimationEnd={full ? undefined : onDone}
     />
   );
 }
 
 function SlideButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <motion.button
+    <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      whileHover={{ scale: 1.1 }}
-      whileTap={{ scale: 0.9 }}
-      className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-surface text-ink shadow-sm transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+      className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-surface text-ink shadow-sm transition hover:scale-110 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 active:scale-90"
     >
       {children}
-    </motion.button>
+    </button>
   );
 }
 
 /** Booked -> visit progress for one appointment. */
 function JourneyBar({ a, now }: { a: PatientAppointment; now: number }) {
-  const reduce = useReducedMotion();
   const start = startOf(a);
   const booked = new Date(a.createdAt).getTime();
   const journey = start > booked ? Math.min(1, Math.max(0, (now - booked) / (start - booked))) : 1;
   return (
             <div className="flex min-w-0 flex-1 items-center gap-3 text-xs font-medium text-muted">
-              <span className="shrink-0">{a.status === 'PENDING' ? 'Requested' : 'Booked'}</span>
+              <span className="shrink-0">{a.status === 'PAYMENT_PENDING' ? 'Held' : 'Booked'}</span>
               <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                 <motion.div
                   className="absolute inset-y-0 left-0 overflow-hidden rounded-full bg-linear-to-r from-brand-400 via-brand-500 to-emerald-400"
@@ -281,11 +251,7 @@ function JourneyBar({ a, now }: { a: PatientAppointment; now: number }) {
                   animate={{ width: `${Math.max(4, journey * 100)}%` }}
                   transition={{ duration: 1.2, ease: EASE_OUT }}
                 >
-                  <motion.span
-                    className="absolute inset-0 bg-[repeating-linear-gradient(-45deg,transparent_0_8px,rgb(255_255_255/0.25)_8px_16px)]"
-                    animate={reduce ? undefined : { backgroundPositionX: ['0px', '32px'] }}
-                    transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                  />
+                  <span className="absolute inset-0 bg-[repeating-linear-gradient(-45deg,transparent_0_8px,rgb(255_255_255/0.25)_8px_16px)]" />
                 </motion.div>
               </div>
               <span className="shrink-0 font-semibold text-ink">Visit</span>
@@ -296,17 +262,15 @@ function JourneyBar({ a, now }: { a: PatientAppointment; now: number }) {
 /** The content of one appointment slide. */
 function Slide({ a, now, heading }: { a: PatientAppointment; now: number; heading: string }) {
   const { clinic } = useSite();
-  const reduce = useReducedMotion();
   const start = startOf(a);
   const left = Math.max(0, start - now);
   const days = Math.floor(left / 86_400_000);
   const hours = Math.floor((left % 86_400_000) / 3_600_000);
   const mins = Math.floor((left % 3_600_000) / 60_000);
-  const secs = Math.floor((left % 60_000) / 1000);
   const live = left === 0;
   const soon = !live && left < 3 * 3_600_000;
   const endsIn = Math.max(0, Math.ceil((appointmentEnd(a) - now) / 60_000));
-  const pending = a.status === 'PENDING';
+  const pending = a.status === 'PAYMENT_PENDING';
 
   return (
     <>
@@ -319,35 +283,18 @@ function Slide({ a, now, heading }: { a: PatientAppointment; now: number; headin
           >
             {/* Date tile */}
             <motion.div variants={item} className="flex items-center gap-4">
-              <motion.div
-                className="relative flex w-22 shrink-0 flex-col items-center overflow-hidden rounded-3xl bg-linear-to-b from-brand-500 to-brand-700 text-white shadow-xl shadow-brand-700/30"
-                animate={reduce ? undefined : { y: [0, -5, 0], rotate: [0, -1.5, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-              >
+              <div className="relative flex w-22 shrink-0 flex-col items-center overflow-hidden rounded-3xl bg-linear-to-b from-brand-500 to-brand-700 text-white shadow-xl shadow-brand-700/30">
                 <span className="w-full bg-black/15 py-1.5 text-center text-xs font-bold tracking-[0.2em] uppercase">
                   {datePart(a.appointmentDate, { month: 'short' })}
                 </span>
                 <span className="pt-2 font-display text-5xl leading-none font-semibold">{datePart(a.appointmentDate, { day: 'numeric' })}</span>
                 <span className="pt-1 pb-3 text-xs font-semibold tracking-wider uppercase opacity-90">{datePart(a.appointmentDate, { weekday: 'short' })}</span>
-                <motion.span
-                  className="absolute inset-y-0 w-1/2 skew-x-[-20deg] bg-white/25"
-                  initial={{ left: '-60%' }}
-                  animate={reduce ? undefined : { left: ['-60%', '160%'] }}
-                  transition={{ duration: 1.4, delay: 1, repeat: Infinity, repeatDelay: 4, ease: 'easeInOut' }}
-                  aria-hidden
-                />
-              </motion.div>
+              </div>
 
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-300">
-                  <motion.span
-                    animate={reduce ? undefined : { rotate: [0, -18, 14, -10, 6, 0] }}
-                    transition={{ duration: 1, repeat: Infinity, repeatDelay: 2.5 }}
-                    className="inline-flex"
-                  >
-                    {pending ? <Hourglass className="size-4" aria-hidden /> : <BellRing className="size-4" aria-hidden />}
-                  </motion.span>
-                  {pending ? heading.replace('your next visit', 'your request is in') : heading}
+                  {pending ? <Hourglass className="size-4" aria-hidden /> : <BellRing className="size-4" aria-hidden />}
+                  {pending ? heading.replace('your next visit', 'finish your payment') : heading}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-2.5">
                   <h2 className="font-display text-xl font-semibold text-ink sm:text-2xl">{a.serviceName}</h2>
@@ -369,13 +316,9 @@ function Slide({ a, now, heading }: { a: PatientAppointment; now: number; headin
             {/* Countdown (confirmed) or what happens next (pending) */}
             <motion.div variants={item} className={cn(pending ? 'min-w-0 lg:justify-self-stretch' : 'lg:justify-self-center')}>
               {pending ? (
-                <PendingPanel />
+                <PendingPanel a={a} />
               ) : live ? (
-                <motion.div
-                  className="flex items-center gap-3 rounded-2xl bg-brand-600 px-5 py-4 text-white shadow-lg shadow-brand-700/30"
-                  animate={reduce ? undefined : { scale: [1, 1.04, 1] }}
-                  transition={{ duration: 1.6, repeat: Infinity }}
-                >
+                <div className="flex items-center gap-3 rounded-2xl bg-brand-600 px-5 py-4 text-white shadow-lg shadow-brand-700/30">
                   <span className="relative flex size-3">
                     <span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-75" />
                     <span className="relative inline-flex size-3 rounded-full bg-white" />
@@ -384,7 +327,7 @@ function Slide({ a, now, heading }: { a: PatientAppointment; now: number; headin
                     <span className="font-semibold whitespace-nowrap">It's time! Please come in.</span>
                     {endsIn > 0 && <span className="text-xs text-white/80">Ends in {endsIn} min</span>}
                   </span>
-                </motion.div>
+                </div>
               ) : (
                 <div>
                   <p className={cn('mb-2 text-center text-xs font-semibold tracking-wider uppercase', soon ? 'text-amber-700' : 'text-muted')}>
@@ -393,10 +336,8 @@ function Slide({ a, now, heading }: { a: PatientAppointment; now: number; headin
                   <div className="flex items-start gap-1.5 sm:gap-2">
                     <TimeUnit value={days} label="Days" fraction={Math.min(1, days / 30)} hideWhenZero />
                     <TimeUnit value={hours} label="Hours" fraction={hours / 24} />
-                    <Colon />
-                    <TimeUnit value={mins} label="Mins" fraction={mins / 60} />
-                    <Colon />
-                    <TimeUnit value={secs} label="Secs" fraction={secs / 60} accent />
+                    <span className="pt-3 font-display text-2xl font-semibold text-brand-500 sm:pt-4" aria-hidden>:</span>
+                    <TimeUnit value={mins} label="Mins" fraction={mins / 60} accent />
                   </div>
                 </div>
               )}
@@ -405,26 +346,14 @@ function Slide({ a, now, heading }: { a: PatientAppointment; now: number; headin
 
             {/* Actions */}
             <motion.div variants={item} className="flex flex-col gap-2.5 sm:flex-row lg:flex-col lg:items-stretch">
-              <motion.a
+              <a
                 href={directionsHref(clinic)}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Get directions to the clinic on Google Maps (opens in a new tab)"
-                whileHover={reduce ? undefined : { y: -3, scale: 1.02 }}
-                whileTap={{ scale: 0.96 }}
-                className="group relative isolate inline-flex cursor-pointer items-center gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-brand-400 via-brand-600 to-brand-700 py-2.5 pr-3 pl-2.5 text-left text-white shadow-xl shadow-brand-700/35 ring-1 ring-white/20 transition-shadow ring-inset hover:shadow-2xl hover:shadow-brand-500/40 focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="group relative isolate inline-flex cursor-pointer items-center gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-brand-400 via-brand-600 to-brand-700 py-2.5 pr-3 pl-2.5 text-left text-white shadow-xl shadow-brand-700/35 ring-1 ring-white/20 transition ring-inset hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-brand-500/40 focus-visible:ring-4 focus-visible:ring-brand-300 active:scale-[0.97]"
               >
-                {/* shine sweep */}
-                <motion.span
-                  className="absolute inset-y-0 -z-10 w-1/3 skew-x-[-20deg] bg-white/25"
-                  initial={{ left: '-50%' }}
-                  animate={reduce ? undefined : { left: ['-50%', '150%'] }}
-                  transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 2.5, ease: 'easeInOut' }}
-                  aria-hidden
-                />
-                {/* icon bubble with radar pulse */}
                 <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700 shadow-md">
-                  {!reduce && <span className="absolute inset-0 animate-ping rounded-xl bg-white/60 [animation-duration:2s]" aria-hidden />}
                   <MapPin className="relative size-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" aria-hidden />
                 </span>
                 <span className="flex min-w-0 flex-col leading-tight">
@@ -434,38 +363,34 @@ function Slide({ a, now, heading }: { a: PatientAppointment; now: number; headin
                 <span className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 transition-all duration-300 group-hover:bg-white group-hover:text-brand-700">
                   <Navigation className="size-4 transition-transform duration-300 group-hover:rotate-45" aria-hidden />
                 </span>
-              </motion.a>
+              </a>
               {(clinic.phone || clinic.whatsappNumber) && (
                 <div className={cn('grid gap-2.5', clinic.phone && clinic.whatsappNumber && 'grid-cols-2')}>
                   {clinic.phone && (
-                    <motion.a
+                    <a
                       href={telHref(clinic.phone)}
                       aria-label={`Call the clinic on ${formatPhone(clinic.phone)}`}
-                      whileHover={reduce ? undefined : { y: -2 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="group flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-200 bg-surface/70 px-3 py-2.5 text-ink transition-colors hover:border-brand-300 hover:text-brand-700"
+                      className="group flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-200 bg-surface/70 px-3 py-2.5 text-ink transition hover:-translate-y-0.5 hover:border-brand-300 hover:text-brand-700 active:scale-[0.97]"
                     >
                       <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
                         <Phone className="size-4 text-brand-600 transition-transform group-hover:-rotate-12" aria-hidden /> Call
                       </span>
                       <span className="text-[0.7rem] whitespace-nowrap text-muted">{formatPhone(clinic.phone)}</span>
-                    </motion.a>
+                    </a>
                   )}
                   {clinic.whatsappNumber && (
-                    <motion.a
+                    <a
                       href={whatsappHref(clinic.whatsappNumber, `Hi, I have an appointment on ${formatDate(a.appointmentDate)} at ${formatTime(a.appointmentTime)}.`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Message the clinic on WhatsApp at ${formatPhone(clinic.whatsappNumber)}`}
-                      whileHover={reduce ? undefined : { y: -2 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="group flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-[#25D366]/30 bg-[#25D366]/10 px-3 py-2.5 transition-colors hover:bg-[#25D366]/20"
+                      className="group flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-[#25D366]/30 bg-[#25D366]/10 px-3 py-2.5 transition hover:-translate-y-0.5 hover:bg-[#25D366]/20 active:scale-[0.97]"
                     >
                       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#128C7E] dark:text-[#5BE38F]">
                         <WhatsAppIcon className="size-4 transition-transform group-hover:scale-110" /> WhatsApp
                       </span>
                       <span className="text-[0.7rem] whitespace-nowrap text-muted">{formatPhone(clinic.whatsappNumber)}</span>
-                    </motion.a>
+                    </a>
                   )}
                 </div>
               )}
@@ -503,7 +428,11 @@ function CompactSlide({ a, pending, live, soon, left, endsIn }: { a: PatientAppo
           <h2 className="line-clamp-2 font-display text-[1.05rem] leading-snug font-semibold break-words text-ink">{a.serviceName}</h2>
           <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted">
             <Clock className="size-3.5 shrink-0 text-brand-600" aria-hidden />
-            <span className="shrink-0 font-semibold text-ink">{formatTime(a.appointmentTime)}</span>
+            <span className="min-w-0 truncate font-semibold text-ink">
+              {formatDate(a.appointmentDate, { weekday: 'short', month: 'short', year: undefined })}
+              <span className="mx-1 font-normal text-muted" aria-hidden>·</span>
+              {formatTime(a.appointmentTime)}
+            </span>
           </p>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
             <Stethoscope className="size-3.5 shrink-0 text-brand-600" aria-hidden />
@@ -518,9 +447,9 @@ function CompactSlide({ a, pending, live, soon, left, endsIn }: { a: PatientAppo
         {pending ? (
           <span className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/20">
             <Hourglass className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate" title="Awaiting clinic confirmation">
-              <span className="@min-[19.5rem]:hidden">Awaiting</span>
-              <span className="hidden @min-[19.5rem]:inline">Awaiting confirmation</span>
+            <span className="truncate" title="Complete the payment to confirm this slot">
+              <span className="@min-[19.5rem]:hidden">Pay to confirm</span>
+              <span className="hidden @min-[19.5rem]:inline">Awaiting payment</span>
             </span>
           </span>
         ) : live ? (
@@ -598,68 +527,87 @@ function Fact({ icon, label, className, children }: { icon: React.ReactNode; lab
   );
 }
 
-/** Shown instead of the countdown while the clinic hasn't confirmed the time yet. */
-function PendingPanel() {
-  const { clinic } = useSite();
-  const reduce = useReducedMotion();
+/** Shown instead of the countdown while a booking is holding its slot for the online payment. */
+function PendingPanel({ a }: { a: PatientAppointment }) {
+  const payment = useBookingPayment();
+  // The payment hold is minutes long and shown as m:ss, so only this panel ticks every second (shared clock).
+  const now = useNow(1000);
+  const [error, setError] = useState<string | null>(null);
+  const left = a.paymentExpiresAt ? Math.max(0, Date.parse(a.paymentExpiresAt) - now) : 0;
+  const secs = Math.floor(left / 1000);
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const expired = left === 0;
   const steps = [
-    { label: 'Requested', state: 'done' },
-    { label: 'Clinic review', state: 'active' },
+    { label: 'Slot held', state: 'done' },
+    { label: 'Payment', state: 'active' },
     { label: 'Confirmed', state: 'todo' },
   ] as const;
 
+  const payNow = async () => {
+    setError(null);
+    try {
+      const r = await payment.resume(a.id);
+      if (r.kind === 'settled') {
+        if (r.confirmation.status === 'CONFIRMED') toast.success('Payment received. Your appointment is confirmed.');
+      } else if (r.message) {
+        setError(r.message);
+      }
+    } catch (e) {
+      setError(getErrorMessage(e));
+    }
+  };
+  const payAtClinic = async () => {
+    setError(null);
+    try {
+      await payment.payAtClinic(a.id);
+      toast.success('Your appointment is confirmed. Pay at the clinic.');
+    } catch (e) {
+      setError(getErrorMessage(e));
+    }
+  };
+
   return (
     <div className="@container relative w-full overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 shadow-sm">
-      <motion.div
-        className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full bg-amber-300/20 blur-2xl"
-        animate={reduce ? undefined : { scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5] }}
-        transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-        aria-hidden
-      />
+      <div className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full bg-[radial-gradient(closest-side,rgb(252_211_77/0.3),transparent)]" aria-hidden />
 
-      {/* Row 1: status + contact */}
+      {/* Row 1: status + actions */}
       <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <motion.span
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 ring-1 ring-amber-200"
-            animate={reduce ? undefined : { rotate: [0, 0, 180, 180] }}
-            transition={{ duration: 3, repeat: Infinity, times: [0, 0.4, 0.6, 1], ease: 'easeInOut' }}
-          >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 ring-1 ring-amber-200">
             <Hourglass className="size-4.5" aria-hidden />
-          </motion.span>
+          </span>
           <div className="min-w-0 leading-tight">
-            <p className="font-semibold text-amber-800">Waiting for confirmation</p>
-            <p className="mt-0.5 text-xs text-muted">We&apos;ll let you know on WhatsApp once it&apos;s confirmed.</p>
+            <p className="font-semibold text-amber-800">{expired ? 'Payment time is up' : 'Waiting for your payment'}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {expired ? 'This slot is being released. Book again to choose a time.' : <>Pay within <strong className="font-mono tabular-nums">{clock}</strong> to keep this slot.</>}
+            </p>
           </div>
         </div>
-        {(clinic.whatsappNumber || clinic.phone) && (
+        {!expired && (
           <div className="flex shrink-0 items-center gap-1.5 text-xs">
-            {clinic.whatsappNumber && (
-              <a
-                href={whatsappHref(clinic.whatsappNumber, 'Hi, I have a question about my appointment request.')}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Ask about your request on WhatsApp"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366]/15 px-2.5 py-1.5 font-semibold whitespace-nowrap text-[#128C7E] ring-1 ring-[#25D366]/30 transition-colors hover:bg-[#25D366]/25 dark:text-[#5BE38F]"
-              >
-                <WhatsAppIcon className="size-3.5" /> WhatsApp
-              </a>
-            )}
-            {clinic.phone && (
-              <a
-                href={telHref(clinic.phone)}
-                aria-label={`Call the clinic on ${formatPhone(clinic.phone)}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1.5 font-semibold whitespace-nowrap text-ink ring-1 ring-slate-200 transition-colors hover:text-brand-700 hover:ring-brand-300"
-              >
-                <Phone className="size-3.5 text-brand-600" aria-hidden /> Call
-              </a>
-            )}
+            <button
+              type="button"
+              onClick={payNow}
+              disabled={!!payment.busy}
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1.5 font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-600 disabled:opacity-60"
+            >
+              {payment.busy === 'verifying' ? 'Confirming...' : 'Pay now'}
+            </button>
+            <button
+              type="button"
+              onClick={payAtClinic}
+              disabled={!!payment.busy}
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 font-semibold whitespace-nowrap text-ink ring-1 ring-slate-200 transition-colors hover:text-brand-700 hover:ring-brand-300 disabled:opacity-60"
+            >
+              Pay at clinic
+            </button>
           </div>
         )}
       </div>
+      {error && <p role="alert" className="relative mt-2 text-xs font-medium text-red-700">{error}</p>}
 
-      {/* Row 2: Requested -> Clinic review -> Confirmed, labels beside the dots */}
-      <ol className="relative mt-3 flex items-center gap-2 border-t border-amber-200/70 pt-3" aria-label="Request status">
+      {/* Row 2: Slot held -> Payment -> Confirmed, labels beside the dots */}
+      <ol className="relative mt-3 flex items-center gap-2 border-t border-amber-200/70 pt-3" aria-label="Booking status">
         {steps.map((step, i) => (
           <li key={step.label} className={cn('flex items-center gap-2', i < steps.length - 1 && 'min-w-0 flex-1')}>
             <span
@@ -670,7 +618,7 @@ function PendingPanel() {
                 step.state === 'todo' && 'border border-slate-300 bg-surface text-muted',
               )}
             >
-              {step.state === 'active' && !reduce && <span className="absolute inset-0 animate-ping rounded-full bg-amber-400/60" aria-hidden />}
+              {step.state === 'active' && <span className="absolute inset-0 animate-ping rounded-full bg-amber-400/60 motion-reduce:hidden" aria-hidden />}
               {step.state === 'done' ? <Check className="relative size-3" aria-hidden /> : <span className="relative">{i + 1}</span>}
             </span>
             <span className={cn('text-xs font-semibold whitespace-nowrap', step.state === 'active' ? 'text-amber-800' : 'text-muted')}>
@@ -679,13 +627,7 @@ function PendingPanel() {
             {i < steps.length - 1 && (
               <span className="relative h-1 min-w-4 flex-1 overflow-hidden rounded-full bg-slate-200">
                 {step.state === 'done' && <span className="absolute inset-0 rounded-full bg-brand-500" />}
-                {step.state === 'active' && (
-                  <motion.span
-                    className="absolute inset-y-0 w-1/2 rounded-full bg-amber-400"
-                    animate={reduce ? undefined : { left: ['-50%', '100%'] }}
-                    transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-                  />
-                )}
+                {step.state === 'active' && <span className="absolute inset-y-0 left-0 w-1/2 rounded-full bg-amber-400" />}
               </span>
             )}
           </li>
@@ -734,18 +676,5 @@ function TimeUnit({ value, label, fraction, accent, hideWhenZero }: { value: num
       </div>
       <span className="mt-1 text-[0.65rem] font-semibold tracking-wider text-muted uppercase">{label}</span>
     </div>
-  );
-}
-
-function Colon() {
-  return (
-    <motion.span
-      className="pt-3 font-display text-2xl font-semibold text-brand-500 sm:pt-4"
-      animate={{ opacity: [1, 0.2, 1] }}
-      transition={{ duration: 1, repeat: Infinity }}
-      aria-hidden
-    >
-      :
-    </motion.span>
   );
 }

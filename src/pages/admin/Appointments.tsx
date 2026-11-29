@@ -24,7 +24,7 @@ import { STATUS_LABELS, formatDate, formatDateTime, formatPhone, formatTime } fr
 import { getErrorMessage } from '../../utils/errors';
 import { cn } from '../../utils/cn';
 
-const STATUSES: AppointmentStatus[] = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
+const STATUSES: AppointmentStatus[] = ['PAYMENT_PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 const PAGE_SIZE = 15;
 
 export default function Appointments() {

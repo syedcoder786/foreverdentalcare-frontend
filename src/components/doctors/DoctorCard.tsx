@@ -1,9 +1,11 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { BadgeCheck, CalendarPlus, Stethoscope } from 'lucide-react';
 import type { Doctor } from '../../types';
 import { LinkButton } from '../ui/Button';
 import { cn } from '../../utils/cn';
+import { usePrefetchPublic } from '../../hooks/usePublicData';
 
 /** "Dr. Faiza Khan" -> "FK" (ignores the "Dr." prefix and single-letter initials such as "S. M."). */
 function initials(fullName: string): string {
@@ -16,7 +18,7 @@ export function DoctorAvatar({ doctor, className }: { doctor: Pick<Doctor, 'prof
   if (doctor.profileImageUrl) {
     return (
       <div className={cn('overflow-hidden bg-brand-50', className)}>
-        <img src={doctor.profileImageUrl} alt={`Portrait of ${doctor.fullName}`} loading="lazy" className="h-full w-full object-cover" />
+        <img src={doctor.profileImageUrl} alt={`Portrait of ${doctor.fullName}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
       </div>
     );
   }
@@ -63,9 +65,15 @@ export function SpecialtyChips({ doctor, className }: { doctor: Doctor; classNam
   );
 }
 
-export function DoctorCard({ doctor }: { doctor: Doctor }) {
+/** Memoised: grids of cards don't re-render when the parent page does. Prefetches the profile on hover / focus / touch. */
+export const DoctorCard = memo(function DoctorCard({ doctor }: { doctor: Doctor }) {
+  const prefetch = usePrefetchPublic();
+  const warm = () => prefetch.doctor(doctor.slug);
   return (
     <motion.article
+      onMouseEnter={warm}
+      onFocus={warm}
+      onTouchStart={warm}
       whileHover={{ y: -6 }}
       transition={{ type: 'spring', stiffness: 300, damping: 22 }}
       className="group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-surface shadow-soft hover:shadow-lift dark:hover:shadow-glow"
@@ -96,4 +104,4 @@ export function DoctorCard({ doctor }: { doctor: Doctor }) {
       </div>
     </motion.article>
   );
-}
+});

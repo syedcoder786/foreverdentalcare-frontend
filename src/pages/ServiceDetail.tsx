@@ -35,7 +35,7 @@ export default function ServiceDetail() {
             Book this treatment
           </LinkButton>
           <span className="inline-flex items-center gap-1.5 text-sm text-slate-600"><Clock className="size-4" aria-hidden />~{service.estimatedDuration} min per visit</span>
-          <span className="inline-flex items-center gap-1.5 text-sm text-slate-600">Treatment fee: <TreatmentFee service={service} /></span>
+          <span className="inline-flex items-center gap-1.5 text-sm text-slate-600">{service.consultationFee != null && 'Treatment fee: '}<TreatmentFee service={service} /></span>
           <TreatmentOfferTag offer={service.offer} className="text-xs" />
         </div>
       </PageHeader>

@@ -49,7 +49,7 @@ export function Navbar() {
       className={cn(
         'sticky top-0 z-40 transition-[background-color,border-color,box-shadow] duration-300',
         scrolled || open
-          ? 'border-b border-slate-200/70 bg-surface/80 shadow-soft backdrop-blur-xl dark:border-white/5 dark:bg-surface/60'
+          ? 'border-b border-slate-200/70 bg-surface/85 shadow-soft backdrop-blur-md dark:border-white/5 dark:bg-surface/75'
           : 'border-b border-transparent bg-transparent',
       )}
     >
@@ -58,7 +58,7 @@ export function Navbar() {
 
         <nav
           aria-label="Main"
-          className="hidden items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/60 p-1 shadow-soft backdrop-blur-md xl:flex dark:border-white/10 dark:bg-white/[0.04]"
+          className="hidden items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/80 p-1 shadow-soft xl:flex dark:border-white/10 dark:bg-white/[0.04]"
         >
           {links.map((l) =>
             l.external ? (

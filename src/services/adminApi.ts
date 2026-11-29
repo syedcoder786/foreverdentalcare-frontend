@@ -22,6 +22,8 @@ import type {
   ClinicSettings,
   ClinicSettingsPayload,
   WhatsAppSettings,
+  PaymentSettings,
+  PaymentSettingsPayload,
   WhatsAppSettingsPayload,
   MetaTemplate,
   WhatsAppTemplateName,
@@ -123,6 +125,10 @@ export const adminApi = {
   // ---------- settings & content ----------
   getSettings: () => unwrap(apiClient.get<ApiResponse<ClinicSettings>>('/api/admin/settings')),
   updateSettings: (payload: ClinicSettingsPayload) => unwrap(apiClient.put<ApiResponse<ClinicSettings>>('/api/admin/settings', payload)),
+  getPaymentSettings: () => unwrap(apiClient.get<ApiResponse<PaymentSettings>>('/api/admin/settings/payments')),
+  updatePaymentSettings: (payload: PaymentSettingsPayload) =>
+    unwrap(apiClient.put<ApiResponse<PaymentSettings>>('/api/admin/settings/payments', payload)),
+  testPaymentSettings: () => apiClient.post<ApiResponse<void>>('/api/admin/settings/payments/test'),
   getWhatsAppSettings: () => unwrap(apiClient.get<ApiResponse<WhatsAppSettings>>('/api/admin/settings/whatsapp')),
   updateWhatsAppSettings: (payload: WhatsAppSettingsPayload) =>
     unwrap(apiClient.put<ApiResponse<WhatsAppSettings>>('/api/admin/settings/whatsapp', payload)),
