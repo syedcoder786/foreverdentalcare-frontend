@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
   };
   return {
     plugins: [react(), tailwindcss()],
+    // Changes on every build: the saved public-data cache (main.tsx) is discarded after each deploy.
+    define: { __APP_BUILD_ID__: JSON.stringify(String(Date.now())) },
     server: {
       port: 5173,
       proxy: apiProxy,
