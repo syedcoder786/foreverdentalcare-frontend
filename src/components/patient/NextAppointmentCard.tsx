@@ -14,9 +14,7 @@ import { directionsHref } from '../../utils/maps';
 import { appointmentEnd, appointmentStart as startOf, isUpcoming } from '../../utils/appointments';
 import { useNow } from '../../hooks/useNow';
 import { cn } from '../../utils/cn';
-import { useBookingPayment } from '../../hooks/useBookingPayment';
-import { getErrorMessage } from '../../utils/errors';
-import { toast } from '../ui/Toast';
+import { PendingPaymentActions, useHoldTimeLeft, usePendingPayment } from './PendingPayment';
 
 const datePart = (date: string, opts: Intl.DateTimeFormatOptions) =>
   formatDate(date, { weekday: undefined, day: undefined, month: undefined, year: undefined, ...opts });
@@ -496,6 +494,8 @@ function CompactSlide({ a, pending, live, soon, left, endsIn }: { a: PatientAppo
           </a>
         )}
       </div>
+
+      {pending && <PendingPaymentActions a={a} compact />}
     </div>
   );
 }
@@ -529,42 +529,13 @@ function Fact({ icon, label, className, children }: { icon: React.ReactNode; lab
 
 /** Shown instead of the countdown while a booking is holding its slot for the online payment. */
 function PendingPanel({ a }: { a: PatientAppointment }) {
-  const payment = useBookingPayment();
-  // The payment hold is minutes long and shown as m:ss, so only this panel ticks every second (shared clock).
-  const now = useNow(1000);
-  const [error, setError] = useState<string | null>(null);
-  const left = a.paymentExpiresAt ? Math.max(0, Date.parse(a.paymentExpiresAt) - now) : 0;
-  const secs = Math.floor(left / 1000);
-  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const expired = left === 0;
+  const { busy, error, payNow, payAtClinic } = usePendingPayment(a);
+  const { expired, clock } = useHoldTimeLeft(a);
   const steps = [
     { label: 'Slot held', state: 'done' },
     { label: 'Payment', state: 'active' },
     { label: 'Confirmed', state: 'todo' },
   ] as const;
-
-  const payNow = async () => {
-    setError(null);
-    try {
-      const r = await payment.resume(a.id);
-      if (r.kind === 'settled') {
-        if (r.confirmation.status === 'CONFIRMED') toast.success('Payment received. Your appointment is confirmed.');
-      } else if (r.message) {
-        setError(r.message);
-      }
-    } catch (e) {
-      setError(getErrorMessage(e));
-    }
-  };
-  const payAtClinic = async () => {
-    setError(null);
-    try {
-      await payment.payAtClinic(a.id);
-      toast.success('Your appointment is confirmed. Pay at the clinic.');
-    } catch (e) {
-      setError(getErrorMessage(e));
-    }
-  };
 
   return (
     <div className="@container relative w-full overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 shadow-sm">
@@ -588,15 +559,15 @@ function PendingPanel({ a }: { a: PatientAppointment }) {
             <button
               type="button"
               onClick={payNow}
-              disabled={!!payment.busy}
+              disabled={!!busy}
               className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1.5 font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-600 disabled:opacity-60"
             >
-              {payment.busy === 'verifying' ? 'Confirming...' : 'Pay now'}
+              {busy === 'verifying' ? 'Confirming...' : 'Pay now'}
             </button>
             <button
               type="button"
               onClick={payAtClinic}
-              disabled={!!payment.busy}
+              disabled={!!busy}
               className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 font-semibold whitespace-nowrap text-ink ring-1 ring-slate-200 transition-colors hover:text-brand-700 hover:ring-brand-300 disabled:opacity-60"
             >
               Pay at clinic

@@ -23,6 +23,7 @@ import { useNow } from '../hooks/useNow';
 import { getErrorMessage, parseApiError } from '../utils/errors';
 import { EASE_OUT } from '../components/motion/Reveal';
 import { toast } from '../components/ui/Toast';
+import { PendingPaymentActions } from '../components/patient/PendingPayment';
 
 export default function Profile() {
   const { status, patient } = usePatientAuth();
@@ -50,7 +51,12 @@ function SignedInProfile() {
   const list = appointments.data ?? [];
   const upcoming = list
     .filter((a) => isUpcoming(a, now))
-    .sort((a, b) => (a.appointmentDate + a.appointmentTime).localeCompare(b.appointmentDate + b.appointmentTime));
+    // Newest booking first (the one just booked online is on top); same booking time falls back to visit date/time.
+    .sort(
+      (a, b) =>
+        Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+        (a.appointmentDate + a.appointmentTime).localeCompare(b.appointmentDate + b.appointmentTime),
+    );
   const past = list.filter((a) => !upcoming.includes(a));
   const initials = (patient?.fullName ?? '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
@@ -204,7 +210,7 @@ function AppointmentFees({ appointment: a }: { appointment: PatientAppointment }
       {total != null && (
         <>
           <span className="text-muted">Estimated fee</span>
-          {discounted && plain != null && <s className="text-muted">{formatRupees(plain)}</s>}
+          {discounted && plain != null && plain !== total && <s className="text-muted">{formatRupees(plain)}</s>}
           <strong className="text-ink">{total === 0 ? 'Free' : formatRupees(total)}</strong>
         </>
       )}
@@ -225,6 +231,7 @@ function AppointmentFees({ appointment: a }: { appointment: PatientAppointment }
 function AppointmentCard({ appointment: a, muted }: { appointment: PatientAppointment; muted?: boolean }) {
   const { clinic } = useSite();
   const showActions = !muted;
+  const pending = showActions && a.status === 'PAYMENT_PENDING';
 
   return (
     <li
@@ -271,6 +278,13 @@ function AppointmentCard({ appointment: a, muted }: { appointment: PatientAppoin
           </div>
         </div>
       </div>
+
+      {pending && (
+        <div className="flex flex-col gap-2 border-t border-amber-200/70 bg-amber-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-amber-400/15 dark:bg-amber-400/[0.06]">
+          <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Complete the payment to confirm this slot.</p>
+          <PendingPaymentActions a={a} />
+        </div>
+      )}
 
       {showActions && (clinic.phone || clinic.address) && (
         <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-5 dark:border-white/5">
