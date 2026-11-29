@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Flame, Sparkles, Timer } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Flame, Sparkles, Stethoscope, Timer } from 'lucide-react';
 import type { DentalService, ServiceOffer } from '../../types';
 import { useServices } from '../../hooks/usePublicData';
 import { useNow } from '../../hooks/useNow';
@@ -140,7 +140,7 @@ const OfferCard = memo(function OfferCard({ service, offer, phase, index }: Offe
               </span>
             </p>
 
-            {hasFee(fee) && price != null && (
+            {hasFee(fee) && price != null ? (
               <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                 <span className="text-[1.75rem] leading-none font-bold text-ink">{price === 0 ? 'Free' : formatRupees(price)}</span>
                 <s className="text-sm text-muted decoration-red-400/80 decoration-2">{formatRupees(fee)}</s>
@@ -149,6 +149,17 @@ const OfferCard = memo(function OfferCard({ service, offer, phase, index }: Offe
                     Save {formatRupees(saving)}
                   </span>
                 )}
+              </div>
+            ) : (
+              // No listed fee: fill the price row so every card keeps the same layout.
+              <div className="mt-4 flex items-center gap-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/20">
+                  <Stethoscope className="size-4" aria-hidden />
+                </span>
+                <span className="leading-tight">
+                  <span className="block text-sm font-semibold text-ink">Fee at consultation</span>
+                  <span className="block text-xs text-muted">{offer.percent}% off applies when you book online</span>
+                </span>
               </div>
             )}
           </div>
