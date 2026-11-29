@@ -19,6 +19,7 @@ const publicPages = {
   Contact: () => import('./pages/Contact'),
   BookAppointment: () => import('./pages/BookAppointment'),
   Profile: () => import('./pages/Profile'),
+  PrivacyPolicy: () => import('./pages/PrivacyPolicy'),
   NotFound: () => import('./pages/NotFound'),
 };
 
@@ -53,6 +54,7 @@ const ServiceDetail = lazy(publicPages.ServiceDetail);
 const Contact = lazy(publicPages.Contact);
 const BookAppointment = lazy(publicPages.BookAppointment);
 const Profile = lazy(publicPages.Profile);
+const PrivacyPolicy = lazy(publicPages.PrivacyPolicy);
 const NotFound = lazy(publicPages.NotFound);
 
 const Login = lazy(adminPages.Login);
@@ -135,6 +137,7 @@ export default function App() {
           <Route path="contact" element={<Contact />} />
           <Route path="book" element={<BookAppointment />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="privacy-policy" element={<PrivacyPolicy />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 

@@ -236,7 +236,7 @@ export function AwaitingPayment({ booking, checkout, notice, onSettled, onRestar
       </div>
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-muted">
-        <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden /> Secure payment by Razorpay
+        <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden /> Secure payment by Razorpay · Consultation fee is non-refundable
       </p>
     </motion.div>
   );

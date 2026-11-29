@@ -98,7 +98,12 @@ export function Footer() {
           <p>
             &copy; {year} {clinic.clinicName}. {clinic.copyrightText}
           </p>
-          <p>Information on this website is general and is not a substitute for a consultation.</p>
+          <p className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <span>Information on this website is general and is not a substitute for a consultation.</span>
+            <SmartLink to="/privacy-policy" className="shrink-0 font-medium text-mint/80 underline-offset-2 transition hover:text-white hover:underline">
+              Privacy policy
+            </SmartLink>
+          </p>
         </div>
       </div>
     </footer>

@@ -147,6 +147,14 @@ async function resolveMeta(url: URL): Promise<Meta> {
     }
   }
 
+  if (!slug && section === 'privacy-policy') {
+    return {
+      ...base,
+      title: withName('Privacy policy'),
+      description: `How ${name} collects, uses and protects your personal information, and our consultation fee refund policy.`,
+    };
+  }
+
   const page = !slug ? PAGE_KEYS[section] : undefined;
   if (page) {
     const seo = page.key === 'HOME' ? home?.seo : (await api<{ seo?: Json }>(origin, `pages/${page.key}`))?.seo;

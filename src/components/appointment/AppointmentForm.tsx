@@ -441,7 +441,16 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
         />
       )}
 
-      <Checkbox label={consentText || DEFAULT_CONSENT} error={errors.consent?.message} {...register('consent')} />
+      <div className="space-y-2">
+        <Checkbox label={consentText || DEFAULT_CONSENT} error={errors.consent?.message} {...register('consent')} />
+        <p className="pl-7.5 text-xs text-muted">
+          The consultation fee is non-refundable. See our{' '}
+          <Link to="/privacy-policy#payments" target="_blank" rel="noopener" className="font-medium text-brand-700 underline underline-offset-2 dark:text-brand-300">
+            privacy and refund policy
+          </Link>
+          .
+        </p>
+      </div>
 
       <AnimatePresence>{formError && <Alert tone="error" title="We couldn't book this appointment">{formError}</Alert>}</AnimatePresence>
 
