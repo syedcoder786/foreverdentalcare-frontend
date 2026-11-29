@@ -141,8 +141,11 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
   const time = watch('appointmentTime');
 
   const specialties = useSpecialties();
-  const doctors = useDoctors(specialtyId ? Number(specialtyId) : undefined);
-  const services = useDoctorServices(doctorId ? Number(doctorId) : undefined, specialtyId ? Number(specialtyId) : undefined);
+  // Fees are shown here, so both lists are always fetched fresh and held back until that fresh response arrives.
+  const doctors = useDoctors(specialtyId ? Number(specialtyId) : undefined, { fresh: true });
+  const services = useDoctorServices(doctorId ? Number(doctorId) : undefined, specialtyId ? Number(specialtyId) : undefined, { fresh: true });
+  const doctorsLoading = doctors.isLoading || !doctors.isFetchedAfterMount;
+  const servicesLoading = services.isLoading || !services.isFetchedAfterMount;
 
   const choose = (field: 'specialtyId' | 'doctorId' | 'serviceId', value: string) => {
     setValue(field, value, { shouldValidate: true });
@@ -316,7 +319,7 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
       </Step>
 
       <Step n={2} title="Choose a doctor" done={Boolean(doctorId)} disabled={!specialtyId}>
-        {specialtyId && doctors.isLoading ? (
+        {specialtyId && doctorsLoading ? (
           <Skeleton className="h-20" />
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -332,14 +335,14 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
                 </span>
               </ChoiceCard>
             ))}
-            {specialtyId && doctors.data?.length === 0 && <p className="text-sm text-slate-500">No doctors are taking bookings for this specialty right now.</p>}
+            {specialtyId && !doctorsLoading && doctors.data?.length === 0 && <p className="text-sm text-slate-500">No doctors are taking bookings for this specialty right now.</p>}
           </div>
         )}
         {errors.doctorId && <p role="alert" className="mt-2 text-sm text-red-600">{errors.doctorId.message}</p>}
       </Step>
 
       <Step n={3} title="Choose a treatment" done={Boolean(serviceId)} disabled={!doctorId}>
-        {doctorId && services.isLoading ? (
+        {doctorId && servicesLoading ? (
           <Skeleton className="h-16" />
         ) : (
           <div className="grid gap-2">

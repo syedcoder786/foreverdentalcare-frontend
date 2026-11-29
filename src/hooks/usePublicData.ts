@@ -72,8 +72,19 @@ export function useService(slug: string | undefined) {
   });
 }
 
-export function useDoctors(specialtyId?: number) {
-  return useQuery({ queryKey: publicKeys.doctors(specialtyId), queryFn: () => publicApi.getDoctors(specialtyId), staleTime: FIVE_MIN });
+/**
+ * `fresh`: always refetch on mount (the booking page shows fees, which must never come from a saved copy).
+ * Pair with `isFetchedAfterMount` to hold the list back until the fresh response arrives.
+ */
+const FRESH = { staleTime: 0, refetchOnMount: 'always' } as const;
+
+export function useDoctors(specialtyId?: number, opts?: { fresh?: boolean }) {
+  return useQuery({
+    queryKey: publicKeys.doctors(specialtyId),
+    queryFn: () => publicApi.getDoctors(specialtyId),
+    staleTime: FIVE_MIN,
+    ...(opts?.fresh ? FRESH : {}),
+  });
 }
 
 export function useDoctor(slug: string | undefined) {
@@ -88,12 +99,13 @@ export function useDoctor(slug: string | undefined) {
   });
 }
 
-export function useDoctorServices(doctorId: number | undefined, specialtyId?: number) {
+export function useDoctorServices(doctorId: number | undefined, specialtyId?: number, opts?: { fresh?: boolean }) {
   return useQuery({
     queryKey: publicKeys.doctorServices(doctorId ?? 0, specialtyId),
     queryFn: () => publicApi.getDoctorServices(doctorId as number, specialtyId),
     enabled: Boolean(doctorId),
     staleTime: FIVE_MIN,
+    ...(opts?.fresh ? FRESH : {}),
   });
 }
 
