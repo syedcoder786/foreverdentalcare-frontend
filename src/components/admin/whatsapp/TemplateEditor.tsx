@@ -20,34 +20,57 @@ import { toast } from '../../ui/Toast';
 export const SOURCE_LABELS: Record<TemplateParamSource, string> = {
   PATIENT_NAME: 'Patient name',
   PATIENT_FIRST_NAME: 'Patient first name',
+  PATIENT_PHONE: 'Patient phone',
   SERVICE_NAME: 'Treatment',
   DOCTOR_NAME: 'Doctor',
   APPOINTMENT_DATE: 'Appointment date',
   APPOINTMENT_TIME: 'Appointment time',
   BOOKING_REFERENCE: 'Booking reference',
+  PAYMENT_MODE: 'Payment mode (Paid online / Pay at clinic)',
+  AMOUNT_PAID_ONLINE: 'Amount paid online',
+  AMOUNT_DUE_AT_CLINIC: 'Amount to pay at clinic',
   CLINIC_NAME: 'Clinic name',
   CLINIC_PHONE: 'Clinic phone',
   CLINIC_ADDRESS: 'Clinic address',
   CUSTOM_TEXT: 'Custom text…',
 };
-const APPOINTMENT_ONLY: TemplateParamSource[] = ['SERVICE_NAME', 'DOCTOR_NAME', 'APPOINTMENT_DATE', 'APPOINTMENT_TIME', 'BOOKING_REFERENCE'];
+const APPOINTMENT_ONLY: TemplateParamSource[] = [
+  'SERVICE_NAME',
+  'DOCTOR_NAME',
+  'APPOINTMENT_DATE',
+  'APPOINTMENT_TIME',
+  'BOOKING_REFERENCE',
+  'PAYMENT_MODE',
+  'AMOUNT_PAID_ONLINE',
+  'AMOUNT_DUE_AT_CLINIC',
+];
 const APPOINTMENT_DEFAULTS: TemplateParamSource[] = ['PATIENT_NAME', 'SERVICE_NAME', 'DOCTOR_NAME', 'APPOINTMENT_DATE', 'APPOINTMENT_TIME', 'BOOKING_REFERENCE'];
 const MARKETING_DEFAULTS: TemplateParamSource[] = ['PATIENT_FIRST_NAME', 'CUSTOM_TEXT', 'CUSTOM_TEXT', 'CUSTOM_TEXT'];
 
 const PURPOSE_HELP: Record<TemplatePurpose, string> = {
-  APPOINTMENT_CONFIRMED: 'Sent when an appointment is confirmed: right after booking, or once its online payment goes through.',
+  APPOINTMENT_CONFIRMED: 'Sent to the patient when an appointment is confirmed: right after booking, or once its online payment goes through.',
+  APPOINTMENT_RECEIVED: 'Sent to the clinic number below whenever an appointment is confirmed, with the patient and booking details.',
   APPOINTMENT_CANCELLED: 'Sent when you cancel an appointment.',
   APPOINTMENT_RESCHEDULED: 'Sent when you move an appointment to a new date or time.',
+  APPOINTMENT_COMPLETED: 'Sent when you mark an appointment as completed.',
   MARKETING: 'Sent as a campaign to all patients.',
 };
 
 export const PURPOSE_LABELS: Record<TemplatePurpose, string> = {
   APPOINTMENT_CONFIRMED: 'Appointment confirmed',
+  APPOINTMENT_RECEIVED: 'Appointment received (to clinic)',
   APPOINTMENT_CANCELLED: 'Appointment cancelled',
   APPOINTMENT_RESCHEDULED: 'Appointment rescheduled',
+  APPOINTMENT_COMPLETED: 'Appointment completed',
   MARKETING: 'Marketing',
 };
-export const AUTOMATIC_PURPOSES: TemplatePurpose[] = ['APPOINTMENT_CONFIRMED', 'APPOINTMENT_CANCELLED', 'APPOINTMENT_RESCHEDULED'];
+export const AUTOMATIC_PURPOSES: TemplatePurpose[] = [
+  'APPOINTMENT_CONFIRMED',
+  'APPOINTMENT_RECEIVED',
+  'APPOINTMENT_CANCELLED',
+  'APPOINTMENT_RESCHEDULED',
+  'APPOINTMENT_COMPLETED',
+];
 
 function resize(list: TemplateParam[], count: number, defaults: TemplateParamSource[], offset = 0): TemplateParam[] {
   const next = list.slice(0, count);
@@ -71,6 +94,7 @@ interface TemplateEditorProps {
 export function TemplateEditor({ purpose: initialPurpose, template, freePurposes, defaultOpen, onCancelNew }: TemplateEditorProps) {
   const [purpose, setPurpose] = useState<TemplatePurpose>(template?.purpose ?? initialPurpose);
   const isMarketing = purpose === 'MARKETING';
+  const toClinic = purpose === 'APPOINTMENT_RECEIVED';
   const save = useSaveWhatsAppTemplate();
   const remove = useDeleteWhatsAppTemplate();
   const test = useTestWhatsAppTemplate();
@@ -83,6 +107,7 @@ export function TemplateEditor({ purpose: initialPurpose, template, freePurposes
   const [bodyParams, setBodyParams] = useState<TemplateParam[]>(template?.bodyParams ?? []);
   const [buttonParams, setButtonParams] = useState<TemplateParam[]>(template?.buttonParams ?? []);
   const [mediaUrl, setMediaUrl] = useState(template?.headerMediaUrl ?? '');
+  const [recipientPhone, setRecipientPhone] = useState(template?.recipientPhone ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [testPhone, setTestPhone] = useState('');
@@ -121,6 +146,7 @@ export function TemplateEditor({ purpose: initialPurpose, template, freePurposes
           bodyParams,
           buttonParams,
           headerMediaUrl: mediaHeader ? mediaUrl.trim() : undefined,
+          recipientPhone: toClinic ? recipientPhone.trim() : undefined,
         },
       });
       setMessage({ tone: 'success', text: enabled ? 'Saved. This message is on.' : 'Saved. This message is off.' });
@@ -153,7 +179,9 @@ export function TemplateEditor({ purpose: initialPurpose, template, freePurposes
         <div className="min-w-0">
           <p className="font-semibold text-ink">{title}</p>
           <p className="mt-0.5 truncate text-sm text-slate-500">
-            {template?.templateName ? `${template.templateName} · ${template.templateLanguage}` : PURPOSE_HELP[purpose]}
+            {template?.templateName
+              ? `${template.templateName} · ${template.templateLanguage}${template.recipientPhone ? ` · to ${template.recipientPhone}` : ''}`
+              : PURPOSE_HELP[purpose]}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -182,6 +210,19 @@ export function TemplateEditor({ purpose: initialPurpose, template, freePurposes
                     <option key={p} value={p}>{PURPOSE_LABELS[p]}</option>
                   ))}
                 </Select>
+              )}
+
+              {toClinic && (
+                <Input
+                  label="Clinic WhatsApp number"
+                  required
+                  type="tel"
+                  placeholder="98765 43210"
+                  value={recipientPhone}
+                  onChange={(e) => setRecipientPhone(e.target.value)}
+                  error={errors.recipientPhone}
+                  hint="Receives this message for every confirmed appointment. Without a country code, the default one from Setup is used."
+                />
               )}
 
               <TemplateNamePicker value={selected} onChange={setSelected} error={errors.templateName} />

@@ -713,18 +713,24 @@ export interface WhatsAppSettingsPayload {
 
 export type TemplatePurpose =
   | 'APPOINTMENT_CONFIRMED'
+  | 'APPOINTMENT_RECEIVED'
   | 'APPOINTMENT_CANCELLED'
   | 'APPOINTMENT_RESCHEDULED'
+  | 'APPOINTMENT_COMPLETED'
   | 'MARKETING';
 
 export type TemplateParamSource =
   | 'PATIENT_NAME'
   | 'PATIENT_FIRST_NAME'
+  | 'PATIENT_PHONE'
   | 'SERVICE_NAME'
   | 'DOCTOR_NAME'
   | 'APPOINTMENT_DATE'
   | 'APPOINTMENT_TIME'
   | 'BOOKING_REFERENCE'
+  | 'PAYMENT_MODE'
+  | 'AMOUNT_PAID_ONLINE'
+  | 'AMOUNT_DUE_AT_CLINIC'
   | 'CLINIC_NAME'
   | 'CLINIC_PHONE'
   | 'CLINIC_ADDRESS'
@@ -746,6 +752,8 @@ export interface WhatsAppTemplate {
   bodyParams: TemplateParam[];
   buttonParams: TemplateParam[];
   headerMediaUrl?: string;
+  /** Clinic number for messages sent to the clinic (Appointment received). */
+  recipientPhone?: string;
   updatedAt?: string;
 }
 
@@ -760,6 +768,7 @@ export interface WhatsAppTemplatePayload {
   bodyParams: TemplateParam[];
   buttonParams: TemplateParam[];
   headerMediaUrl?: string;
+  recipientPhone?: string;
 }
 
 /** A template name saved by the admin for reuse. */
