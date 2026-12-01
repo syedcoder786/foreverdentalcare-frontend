@@ -71,7 +71,7 @@ export function FeeCell({ appt }: { appt: FeeFields }) {
   return (
     <div className="space-y-1 whitespace-nowrap">
       {total == null ? (
-        <p className="text-xs text-slate-400">Fee at consultation</p>
+        <p className="text-xs text-slate-400">Fee at clinic</p>
       ) : discounted ? (
         <p className="text-sm">
           <s className="mr-1.5 text-xs text-slate-400">{formatRupees(plain ?? total)}</s>
@@ -95,7 +95,7 @@ function PartRows({ label, part, discountLabel, released }: { label: string; par
       <div className="flex justify-between gap-3">
         <dt className="text-slate-500">{label}</dt>
         <dd className={cn('text-ink', active && part.fee != null && 'text-slate-400 line-through')}>
-          {part.fee == null ? 'Fee at consultation' : formatRupees(part.fee)}
+          {part.fee == null ? 'Fee at clinic' : formatRupees(part.fee)}
         </dd>
       </div>
       {part.percent ? (

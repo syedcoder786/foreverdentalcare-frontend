@@ -187,7 +187,7 @@ export function BookingOfferNote() {
 /** Doctor / treatment fee with the first-visit price next to it, for choice cards. */
 export function FeeWithOffer({ fee }: { fee?: number | null }) {
   const offer = useFirstVisitOffer();
-  if (fee == null) return <span>Fee at consultation</span>;
+  if (fee == null) return <span>Fee at clinic</span>;
   if (!offer || offer.pendingFirst || !hasFee(fee)) return <span>{formatRupees(fee)}</span>;
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -297,7 +297,7 @@ export function FeeBreakdown({ doctorName, doctorFee, service, date, payment = '
         <dl className="mt-3 space-y-2 text-sm">
           <Line
             label={`Consultation · ${doctorName}`}
-            amount={doctorFee == null ? 'Fee at consultation' : formatRupees(doctorFee)}
+            amount={doctorFee == null ? 'Fee at clinic' : formatRupees(doctorFee)}
             struck={!!firstVisit && consultFinal != null}
             after={consultFinal != null ? rupees(consultFinal) : null}
           />
@@ -309,7 +309,7 @@ export function FeeBreakdown({ doctorName, doctorFee, service, date, payment = '
             <>
               <Line
                 label={`Treatment · ${service.name}`}
-                amount={tFee == null ? 'Fee at consultation' : formatRupees(tFee)}
+                amount={tFee == null ? 'Fee at clinic' : formatRupees(tFee)}
                 struck={!!tPercent && treatFinal != null}
                 after={treatFinal != null ? rupees(treatFinal) : null}
               />
@@ -333,7 +333,7 @@ export function FeeBreakdown({ doctorName, doctorFee, service, date, payment = '
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-muted">Pay at the clinic</dt>
                 <dd className="text-right font-medium text-ink">
-                  {treatFinal != null ? rupees(treatFinal) : service ? 'Treatment fee at consultation' : '-'}
+                  {treatFinal != null ? rupees(treatFinal) : service ? 'Treatment fee at clinic' : '-'}
                 </dd>
               </div>
             </div>
@@ -342,7 +342,7 @@ export function FeeBreakdown({ doctorName, doctorFee, service, date, payment = '
               <dt className="font-semibold text-ink">Pay at the clinic</dt>
               <dd className="text-right font-display text-2xl font-semibold text-ink">
                 {rupees(total)}
-                {service && tFee == null && <span className="block font-sans text-xs font-normal text-muted">+ treatment fee at consultation</span>}
+                {service && tFee == null && <span className="block font-sans text-xs font-normal text-muted">+ treatment fee at clinic</span>}
               </dd>
             </div>
           ) : null}
@@ -362,7 +362,7 @@ export function FeeBreakdown({ doctorName, doctorFee, service, date, payment = '
               {date ? 'Pick a date in that range to get it.' : 'Pick a date in that range.'}
             </p>
           )}
-          {service && tFee == null && doctorFee == null && <p>Fees are set at the consultation.</p>}
+          {service && tFee == null && doctorFee == null && <p>Fees are set at the clinic.</p>}
         </div>
       </div>
     </motion.div>
@@ -405,13 +405,13 @@ export function BookingSuccessOffer({ snapshot }: { snapshot: FeeSnapshot & Pick
   );
 }
 
-/** "To pay at the clinic": consultation (unless paid online) and treatment, each with its price or "at consultation". */
+/** "To pay at the clinic": consultation (unless paid online) and treatment, each with its price or "at clinic". */
 function ClinicDue({ consultation, treatment, total }: { consultation?: FeePart; treatment: FeePart; total: number | null }) {
   const row = (label: string, part: FeePart) => (
     <div className="flex items-baseline justify-between gap-4">
       <dt className="text-muted">{label}</dt>
       <dd className="text-right font-medium text-ink">
-        {part.final != null ? rupees(part.final) : 'Fee at consultation'}
+        {part.final != null ? rupees(part.final) : 'Fee at clinic'}
         {part.percent && part.fee == null && <span className="ml-1 text-xs font-semibold text-amber-700 dark:text-amber-300">{part.percent}% off</span>}
       </dd>
     </div>

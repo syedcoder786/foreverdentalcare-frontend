@@ -157,7 +157,7 @@ const OfferCard = memo(function OfferCard({ service, offer, phase, index }: Offe
                   <Stethoscope className="size-4" aria-hidden />
                 </span>
                 <span className="leading-tight">
-                  <span className="block text-sm font-semibold text-ink">Fee at consultation</span>
+                  <span className="block text-sm font-semibold text-ink">Fee at clinic</span>
                   <span className="block text-xs text-muted">{offer.percent}% off applies when you book online</span>
                 </span>
               </div>

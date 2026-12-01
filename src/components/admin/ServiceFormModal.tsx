@@ -129,7 +129,7 @@ export function ServiceFormModal({ open, service, onClose, onSaved }: Props) {
         </fieldset>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Input label="Treatment fee (₹)" optional inputMode="decimal" placeholder="Empty = 'Fee at consultation'" hint="Charged on top of the doctor's consultation fee" error={errors.consultationFee?.message} {...register('consultationFee')} />
+          <Input label="Treatment fee (₹)" optional inputMode="decimal" placeholder="Empty = 'Fee at clinic'" hint="Charged on top of the doctor's consultation fee" error={errors.consultationFee?.message} {...register('consultationFee')} />
           <Input label="Estimated duration (minutes)" required inputMode="numeric" hint="Appointments occupy this time, rounded up to whole slots" error={errors.estimatedDuration?.message} {...register('estimatedDuration')} />
           <Select label="Icon" {...register('icon')}>
             {Object.entries(SERVICE_ICONS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
