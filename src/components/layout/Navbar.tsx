@@ -54,7 +54,7 @@ export function Navbar() {
       )}
     >
       <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-        <Logo className="shrink-0" />
+        <Logo />
 
         <nav
           aria-label="Main"
@@ -106,8 +106,8 @@ export function Navbar() {
             aria-label={`Call ${formatPhone(clinic.phone)}`}
             className="group flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-slate-200/80 px-3 text-sm font-medium text-slate-600 transition-colors hover:border-brand-300 hover:text-brand-700 dark:border-white/10 dark:hover:border-brand-400/40"
           >
+            {/* Icon only: the header is capped at max-w-7xl, so the number would squeeze the clinic name. */}
             <Phone className="size-4 transition-transform group-hover:rotate-12" aria-hidden />
-            <span className="hidden 2xl:inline">{formatPhone(clinic.phone)}</span>
           </a>
           <ThemeToggle />
           {patientStatus === 'authenticated' ? (
@@ -147,7 +147,7 @@ export function Navbar() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2 xl:hidden">
+        <div className="flex shrink-0 items-center gap-2 xl:hidden">
           <ThemeToggle />
           <button
             type="button"

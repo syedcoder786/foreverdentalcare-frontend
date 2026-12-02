@@ -77,9 +77,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         aria-label="Admin navigation"
       >
         <div className="flex h-16 items-center justify-between px-5">
-          <div className="flex items-center gap-2.5">
-            <ToothMark className="size-8" />
-            <div className="leading-tight">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <ToothMark className="size-8 shrink-0" />
+            <div className="min-w-0 leading-tight">
               <p className="text-sm font-semibold text-white">{clinicName}</p>
               <p className="text-[11px] text-brand-200/70">Admin dashboard</p>
             </div>

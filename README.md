@@ -1,6 +1,6 @@
-# Forever Dental Care: Frontend
+# Forever Dental And Health Care: Frontend
 
-The website and admin dashboard for Forever Dental Care, built with React 19, TypeScript, Vite 6, Tailwind CSS 4, React Router 7, React Query 5, React Hook Form + Zod, Axios and Lucide icons.
+The website and admin dashboard for Forever Dental And Health Care, built with React 19, TypeScript, Vite 6, Tailwind CSS 4, React Router 7, React Query 5, React Hook Form + Zod, Axios and Lucide icons.
 
 The backend (Spring Boot API) lives in its own repository: https://github.com/syedcoder786/foreverdentalcare-backend
 

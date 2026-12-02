@@ -59,7 +59,7 @@ export function PatientSignInModal() {
   };
 
   return (
-    <Modal open={signInOpen && status !== 'authenticated'} onClose={dismiss} title="Your Forever Dental Care profile" size="sm">
+    <Modal open={signInOpen && status !== 'authenticated'} onClose={dismiss} title="Your Forever Dental And Health Care profile" size="sm">
       <div className="space-y-6">
         <ul className="grid grid-cols-3 gap-2 text-center text-xs font-medium text-muted">
           {[

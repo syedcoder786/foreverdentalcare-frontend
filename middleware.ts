@@ -87,7 +87,7 @@ async function resolveMeta(url: URL): Promise<Meta> {
   const homePromise = api<{ seo?: Json }>(origin, 'pages/HOME');
   const [site, home] = await Promise.all([sitePromise, homePromise]);
   const clinic = site?.clinic ?? {};
-  const name = str(clinic.clinicName) || 'Forever Dental Care';
+  const name = str(clinic.clinicName) || 'Forever Dental And Health Care';
   const siteDescription =
     str(home?.seo?.metaDescription) ||
     str(clinic.footerDescription) ||

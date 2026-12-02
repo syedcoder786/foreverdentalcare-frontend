@@ -18,16 +18,17 @@ export function ToothMark({ className }: { className?: string }) {
 export function Logo({ className, light }: { className?: string; light?: boolean }) {
   const { clinic } = useSite();
   return (
-    <Link to="/" className={cn('flex items-center gap-2.5', className)} aria-label={`${clinic.clinicName} home`}>
+    <Link to="/" className={cn('flex min-w-0 items-center gap-2.5', className)} aria-label={`${clinic.clinicName} home`}>
       {clinic.logoUrl ? (
         <img src={clinic.logoUrl} alt="" className="size-9 shrink-0 rounded-xl object-contain" />
       ) : (
         <ToothMark className="size-9 shrink-0" />
       )}
-      <span className="whitespace-nowrap leading-tight">
-        <span className={cn('block font-display text-lg font-semibold', light ? 'text-white' : 'text-ink')}>{clinic.clinicName}</span>
+      {/* Stays on one line when there's room; wraps (balanced) on narrow screens instead of pushing the header wider. */}
+      <span className="min-w-0 leading-tight">
+        <span className={cn('block text-balance font-display text-base/tight font-semibold sm:text-lg/tight', light ? 'text-white' : 'text-ink')}>{clinic.clinicName}</span>
         {clinic.tagline && (
-          <span className={cn('block text-[11px] font-medium tracking-wide', light ? 'text-mint' : 'text-muted')}>{clinic.tagline}</span>
+          <span className={cn('mt-0.5 block truncate text-[11px] font-medium tracking-wide', light ? 'text-mint' : 'text-muted')}>{clinic.tagline}</span>
         )}
       </span>
     </Link>
