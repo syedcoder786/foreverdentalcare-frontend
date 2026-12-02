@@ -126,6 +126,12 @@ export const settingsSchema = z
       .refine((v) => v === '' || /^\d+$/.test(v), 'Discount must be a whole number')
       .refine((v) => v === '' || (Number(v) >= 1 && Number(v) <= 100), 'Discount must be between 1 and 100'),
     firstVisitOfferEnabled: z.boolean(),
+    reserveBookedSlots: z.boolean(),
+    maxBookingsPerSlot: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || /^\d+$/.test(v), 'Enter a whole number, or leave blank for no limit')
+      .refine((v) => v === '' || (Number(v) >= 1 && Number(v) <= 100), 'Patients per slot must be between 1 and 100'),
   })
   .refine((v) => !v.firstVisitOfferEnabled || v.firstVisitDiscountPercent !== '', {
     path: ['firstVisitDiscountPercent'],

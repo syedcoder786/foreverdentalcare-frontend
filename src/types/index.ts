@@ -165,6 +165,8 @@ export interface DayAvailability {
   slotDurationMinutes?: number;
   appointmentMinutes?: number;
   slots: SlotView[];
+  /** true: slots can fill up (reserved or capped). false: bookings never change the day, so it is cached longer. */
+  slotsLimited?: boolean;
 }
 
 export type SlotStatus = 'AVAILABLE' | 'BOOKED' | 'BLOCKED' | 'PAST';
@@ -264,6 +266,10 @@ export interface ClinicSettings {
   /** Percent off the consultation fee (treatment / doctor fee) on a patient's first appointment booked online. */
   firstVisitDiscountPercent?: number | null;
   firstVisitOfferEnabled?: boolean;
+  /** true: one patient per slot (a booked slot disappears). false: slots stay open after booking. */
+  reserveBookedSlots?: boolean;
+  /** Shared slots only: most patients per doctor per slot. null = no limit. */
+  maxBookingsPerSlot?: number | null;
 }
 
 export type ClinicSettingsPayload = Omit<ClinicSettings, 'timezone'>;

@@ -115,7 +115,9 @@ export function useAvailability(doctorId: number | undefined, date: string | und
     queryKey: publicKeys.availability(doctorId ?? 0, date ?? '', serviceId),
     queryFn: () => publicApi.getDoctorAvailability(doctorId as number, date as string, serviceId),
     enabled: Boolean(doctorId && date),
-    staleTime: 30 * 1000,
+    // Unlimited shared slots don't change when someone books, so keep them for 5 minutes (instant when revisiting a
+    // date); slots that can fill up (reserved or capped) refresh after 30 seconds.
+    staleTime: (query) => (query.state.data?.slotsLimited === false ? FIVE_MIN : 30 * 1000),
   });
 }
 

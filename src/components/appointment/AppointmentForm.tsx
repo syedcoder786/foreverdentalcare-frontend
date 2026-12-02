@@ -258,7 +258,9 @@ export function AppointmentForm({ clinic, prefill, consentText, patient }: Appoi
         queryClient.invalidateQueries({ queryKey: ['public', 'availability'] });
         mapped = true;
       }
-      setFormError(mapped ? 'Please review the highlighted fields.' : parsed.message);
+      // A single server rule (e.g. "You already have an appointment at this time") is clearer shown in full here too.
+      const single = Object.keys(parsed.fieldErrors).length === 1;
+      setFormError(mapped && !single ? 'Please review the highlighted fields.' : parsed.message);
     }
   }, () => toast.error('Please complete the highlighted fields to book.', { title: 'Almost there' }));
 

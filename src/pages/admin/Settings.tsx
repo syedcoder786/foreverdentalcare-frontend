@@ -38,6 +38,8 @@ function toForm(s: ClinicSettings): SettingsFormValues {
     bookingWindowDays: String(s.bookingWindowDays),
     firstVisitDiscountPercent: s.firstVisitDiscountPercent != null ? String(s.firstVisitDiscountPercent) : '',
     firstVisitOfferEnabled: !!s.firstVisitOfferEnabled,
+    reserveBookedSlots: !!s.reserveBookedSlots,
+    maxBookingsPerSlot: s.maxBookingsPerSlot != null ? String(s.maxBookingsPerSlot) : '',
   };
 }
 
@@ -159,6 +161,8 @@ export default function Settings() {
         bookingWindowDays: Number(v.bookingWindowDays),
         firstVisitDiscountPercent: v.firstVisitDiscountPercent === '' ? null : Number(v.firstVisitDiscountPercent),
         firstVisitOfferEnabled: v.firstVisitOfferEnabled,
+        reserveBookedSlots: v.reserveBookedSlots,
+        maxBookingsPerSlot: v.maxBookingsPerSlot === '' ? null : Number(v.maxBookingsPerSlot),
       });
       setSaved(true);
       toast.success('Settings saved. The website and booking slots now use the new values.');
@@ -264,6 +268,30 @@ export default function Settings() {
           <Input label="Default slot duration for new doctors (minutes)" required inputMode="numeric" error={errors.slotDurationMinutes?.message} {...register('slotDurationMinutes')} />
           <Input label="Booking window (days ahead)" required inputMode="numeric" error={errors.bookingWindowDays?.message} {...register('bookingWindowDays')} />
         </div>
+        <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4">
+          <input type="checkbox" className="mt-0.5 size-4 accent-brand-700" {...register('reserveBookedSlots')} />
+          <span className="text-sm">
+            <span className="font-medium text-ink">Reserve slot once booked (one patient per slot)</span>
+            <span className="block text-slate-500">
+              {values.reserveBookedSlots
+                ? 'On: a booked time disappears from the website and no one else can choose it.'
+                : 'Off: slots stay open after booking, so several patients can pick the same time (up to the limit below). Useful while you want everyone to come in to the clinic.'}
+            </span>
+          </span>
+        </label>
+        {!values.reserveBookedSlots && (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <Input
+              label="Max patients per slot (per doctor)"
+              optional
+              inputMode="numeric"
+              placeholder="Blank = no limit"
+              hint="When a slot reaches this many bookings it is hidden from the website."
+              error={errors.maxBookingsPerSlot?.message}
+              {...register('maxBookingsPerSlot')}
+            />
+          </div>
+        )}
         <div className="rounded-2xl bg-slate-50 p-4">
           <p className="text-sm font-medium text-ink">
             Preview with clinic hours: {slots.length} slot{slots.length === 1 ? '' : 's'} per working day
