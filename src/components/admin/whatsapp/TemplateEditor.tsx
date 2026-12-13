@@ -32,6 +32,8 @@ export const SOURCE_LABELS: Record<TemplateParamSource, string> = {
   CLINIC_NAME: 'Clinic name',
   CLINIC_PHONE: 'Clinic phone',
   CLINIC_ADDRESS: 'Clinic address',
+  MAP_LINK: 'Map link',
+  CLINIC_HOURS: 'Clinic hours',
   CUSTOM_TEXT: 'Custom text…',
 };
 const APPOINTMENT_ONLY: TemplateParamSource[] = [

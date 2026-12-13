@@ -740,6 +740,8 @@ export type TemplateParamSource =
   | 'CLINIC_NAME'
   | 'CLINIC_PHONE'
   | 'CLINIC_ADDRESS'
+  | 'MAP_LINK'
+  | 'CLINIC_HOURS'
   | 'CUSTOM_TEXT';
 
 export interface TemplateParam {
